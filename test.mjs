@@ -402,3 +402,120 @@ test('All visitor patterns stay on board, survive saves and forecast determinist
   }
  }
 })
+
+import * as V from './game/space.js'
+import * as C from './game/cathedral.js'
+import {drills,echo,model} from './game/lessons.js'
+import {volume} from './game/volume.js'
+
+test('lattices and open simplices in one through eight dimensions',()=>{
+ for(let d=1;d<=8;d++){
+  const origin=Array(d).fill(2),grid=V.lattice(Array(d).fill(100))
+  assert.equal(grid.reach(origin,1).length,2*d)
+  const ends=origin.map((_,i)=>origin.map((x,j)=>x+Number(i===j)*(d+1)))
+  const s=V.simplex([origin,...ends])
+  assert.equal(s.rank,d)
+  assert.ok(s.contains(origin.map(x=>x+1),true))
+  assert.ok(s.contains(origin)&&!s.contains(origin,true))
+  assert.ok(!s.contains(origin.map(x=>x+d+2)))
+  assert.ok(!V.simplex([origin,origin]).contains(origin,true))
+  if(d>1)assert.deepEqual(V.turn(ends[0],origin,0,d-1),ends[d-1])
+ }
+ assert.deepEqual(V.lattice([4]).reach([1],3,p=>p[0]===3),[[2]])
+ for(const p of V.flat.space.points())assert.deepEqual(V.flat.read(V.flat.write(p)),p)
+})
+test('guided turns finish with all four scholars unhurt',()=>{
+ for(const [i,list] of [drills,echo].entries()){
+  const {g}=model(i,list.length)
+  assert.equal(g.result,'won')
+  assert.deepEqual(g.team.map(t=>t.hp),model(i,0).g.team.map(t=>t.hp))
+ }
+})
+function porch(){
+ const g=C.begin()
+ C.enter(g,'porch')
+ return g
+}
+test('camera and forecast preserve state, climbing escapes the fixed attack, retry restores entry',()=>{
+ const g=porch(),before=copy(g),h=g.team[0],p=C.suggestion(g,h)
+ for(let yaw=0;yaw<4;yaw++)for(const slice of [0,2]){
+  const svg=volume(g,{yaw,slice,k:0,legal:C.moves(g,h),suggested:p})
+  assert.match(svg,/Suggested step/)
+  assert.equal(svg.match(/role="button"/g).length,slice?25:75)
+ }
+ assert.equal(C.forecast(g).team[0].hp,h.hp-4)
+ assert.deepEqual(g,before)
+ C.walk(g,0,p)
+ assert.equal(C.forecast(g).team[0].hp,h.hp)
+ C.cast(g,0,'Section',p)
+ C.commit(g,null)
+ assert.equal(g.old.length,25)
+ assert.equal(C.forecast(g).enemies[0].hp,4)
+ assert.deepEqual(C.retry(g),before)
+})
+test('boss shell rejects flat parties and ordinary attacks, losing a corner permits retry',()=>{
+ const g=C.begin()
+ g.stage=3
+ C.enter(g,'vault')
+ const e=g.enemies[0]
+ assert.equal(C.solid(g),null)
+ C.cast(g,0,'Ray',e.p)
+ assert.equal(e.hp,e.max)
+ g.team[2].hp=0
+ C.commit(g,null)
+ assert.equal(g.page,'lost')
+ assert.equal(C.alive(C.retry(g)).length,4)
+})
+// A deterministic player uses only legal moves and techniques. Follow the
+// highlighted corners until the boss opens, then prefer damage and safety.
+function playRoom(g,id){
+ C.enter(g,id)
+ while(g.page==='fight'&&g.round<16){
+  const h=C.alive(g).find(t=>!t.done),k=h.k
+  if(id==='vault'&&!g.opened){
+   const p=C.suggestion(g,h)
+   if(p)C.walk(g,k,p)
+   C.cast(g,k,'Brace',h.p)
+  }else{
+   let best=-Infinity,choice
+   for(const p of [h.p,...C.moves(g,h)]){
+    const v=copy(g),hero=v.team[k]
+    if(p!==h.p)C.walk(v,k,p)
+    for(const [s] of C.skills(v,hero)){
+     for(const target of C.targets(v,hero,s)){
+      const u=copy(v)
+      C.cast(u,k,s,target)
+      const harm=C.foes(u).reduce((a,e)=>a+e.hp+2,0)
+      const risk=C.foes(u).reduce((a,e)=>a+(e.intent.tiles.some(q=>V.same(q,u.team[k].p))?e.intent.dmg:0),0)
+      const score=-harm*10-Math.max(0,risk-u.team[k].guard)-Math.min(30,...C.foes(u).map(e=>V.sq(u.team[k].p,e.p)))/50
+      if(score>best){best=score;choice={p,s,target}}
+     }
+    }
+   }
+   if(choice.p!==h.p)C.walk(g,k,choice.p)
+   C.cast(g,k,choice.s,choice.target)
+  }
+  C.commit(g,k)
+ }
+ assert.equal(g.page,id==='vault'?'won':'clear',id+' '+g.page+' '+g.round)
+ if(id==='vault')assert.ok(g.opened)
+ else C.advance(g)
+}
+for(const level of [0,1,2])test('complete cathedral route at difficulty '+level,()=>{
+ const g=C.begin(level)
+ for(const id of ['porch',level===1?'pipes':'pendulum','graves'])playRoom(g,id)
+ C.rest(g,level===0?'iron':'spring')
+ if(level!==0)playRoom(g,'rose')
+ playRoom(g,'vault')
+})
+
+
+test('a scholar may cast before walking, once each per turn',()=>{
+ const g=porch(),h=g.team[0]
+ C.cast(g,0,'Brace',h.p)
+ assert.throws(()=>C.cast(g,0,'Brace',h.p))
+ C.walk(g,0,[1,2,2])
+ assert.throws(()=>C.walk(g,0,[1,2,3]))
+ C.commit(g,null)
+ assert.ok(C.moves(g,h).length&&C.targets(g,h,'Brace').length)
+})

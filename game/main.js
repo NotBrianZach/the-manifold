@@ -1,6 +1,8 @@
 import {rank, ranks, experience, thresholds, slots, schools, techniques, paths, equip, specialize, migrate} from './disciplines.js'
 import {point,outline,aim,capture,animate,busy,cancelFx} from './animation.js'
 import {levels,visitors,codex,trials,depth} from './encounters.js'
+import {cathedral} from './tower.js'
+import {model,drills,echo} from './lessons.js'
 import * as E from './engine.js'
 const {classes,roles,rooms,variants,variantText,x,y,pts,coord,at,copy,foes,living,free,party,legal,intent,body}=E
 const app=document.querySelector('#app'),modal=document.querySelector('#modal'),note=document.querySelector('#notice')
@@ -36,6 +38,7 @@ function btn(a,t,cl='',dis=false,title=''){return `<button data-a="${a}" class="
 const tool=(a,i,t)=>btn(a,icon(i),'tool',false,t)
 function seal(){return `<svg class="seal" viewBox="0 0 120 120" fill="none" stroke="currentColor"><circle cx="60" cy="60" r="47"/><circle cx="60" cy="60" r="43"/><circle cx="60" cy="60" r="24"/><path d="M60 1V119M1 60H119M60 13L101 84H19ZM19 36H101L60 107Z"/><circle cx="60" cy="60" r="4" fill="currentColor"/>${Array.from({length:48},(_,i)=>`<path d="M60 13V${i%3?16:20}" transform="rotate(${7.5*i} 60 60)"/>`).join('')}</svg>`}
 function portrait(h){let i=h.art??h.k
+ if(i>=16)return `<span class="face vaultface" style="background-position:${(i-16)%3*50}% ${i>=19?100:0}%"></span>`
  if(i>=10)return `<span class="face visitor" style="background-position:${(i-10)%3*50}% ${i>=13?100:0}%"></span>`
  if(i>7)return `<span class="face other" style="background-position:${i===8?0:100}% center"></span>`
  return `<span class="face" style="background-position:${i%4*100/3}% ${i>=4?100:0}%"></span>`}
@@ -44,8 +47,11 @@ function strain(h){return `<div class="strain" title="Strain ${h.strain} / 6">${
 function title(){
  return `<main class="title"><div class="corner">${tool('toggleSound',prefs.sound?'sound':'mute','Sound effects')+tool('settings','gear','Settings')}</div><div class="mast">
  ${seal()}<h1><small>The</small>Manifold</h1>
- <div class="chapter">Chapter I <span>◆</span> The Ruined Academy</div>
- <nav>${btn(saved?'resume':'new',icon('gate')+(saved?'Continue expedition':'Begin expedition'),'gold begin')}
+ <div class="chapter">Two chapters <span>◆</span> A tactical descent</div>
+ <nav class="chapters">
+ ${btn(saved?'resume':'lesson:0',saved?'Continue the Academy':'Learn to play','gold begin')}
+ ${btn(saved?'lesson:0':'new',saved?'Replay first steps':'I · The Ruined Academy','chapterpick')}
+ ${btn('cathedral','II · The Inverted Cathedral','chapterpick second')}
  ${btn('study',icon('study')+'Field study','plain')+btn('book',icon('book')+'Field book','plain')}
  ${btn('arena','Practice encounters','arena-link')}</nav>
  </div><footer>${blocked?'Storage unavailable · keep this tab open':saved?'Week '+saved.week+' · Saved on this device':'A tactical expedition in geometry'}</footer></main>`
@@ -130,10 +136,11 @@ function hall(){
  `<article class="panel"><h2>The vacant chairs</h2>${g.grave.map(h=>`<p>Week ${h.week} · ${h.name}, ${roles[h.k]}<br>${h.room} · Last technique: ${h.last||'none'} · Last carried by ${h.rescuer||'no one'}</p>`).join('')||'<p>Every chair is still occupied.</p>'}<h3>Campaign record</h3><p>${g.stats.wins} victories · ${g.stats.falls} falls · ${g.stats.retreats} retreats · ${g.stats.echoes} friendly echo hits</p></article>`
  return `<main class="wrap"><div class="kicker">Week ${g.week} · University</div><h1>The last faculty</h1>
  <p>${g.summary||'The eastern stair has swallowed the faculty of medicine. Bring a research folio back from the abbey to unlock the Rector’s door.'}</p>
+ ${g.won?btn('cathedral','Continue to Chapter II','gold'):g.week===1?`<div class="tutor tip">Your starting four are ready. Choose Descend and take Novice Drill, then Silent Ward. Training and the Library can wait. ${btn('lesson:0','Guided first steps','mini')}</div>`:''}
  ${difficulty(g.level)}
  <div class="line tabs"><div>${titles.map(t=>btn('tab:'+t,t,tab===t?'active':'')).join('')}</div>${btn('depart',icon('gate')+'Descend','gold')}</div>
  ${g.folios&&!g.bound&&tab!=='Library'?btn('bind','Bind a folio to open the brass door','gold'):''}
- ${panel}<p class="muted">${g.bound?g.chart+' is bound. Change it in the Library.':'Choose one scholar of each class. Resting reserves recover after a week.'} ${g.week===1?'For a guided fight, try Field study from the title screen.':''}</p></main>`
+ ${panel}<p class="muted">${g.bound?g.chart+' is bound. Change it in the Library.':'Choose one scholar of each class. Resting reserves recover after a week.'} ${g.week===1?'You can practice from the title screen.':''}</p></main>`
 }
 function charts(){return ['Long Hall','Close Hall'].map((t,i)=>btn('chart:'+i,`<strong>${g.chart===t?'✓ ':''}${t}</strong><small>${i?'Gain 1 guard near a friend at reveal.':'All segments extend into full lines.'}</small>`,'choice '+(g.chart===t?'active':''))).join('')}
 function reward(key){let [,,s,f]=rooms[key];s+=Number(g.level===2);return [s?s+' silver':'',f?f+' folio'+(f>1?'s':''):'',key==='boss'?'Atlas plate':''].filter(Boolean).join(' · ')}
@@ -146,7 +153,7 @@ function mapPage(){
  return `<main class="wrap"><div class="kicker">The Ruined Academy · ${levels[g.level][0]} · ${g.chart||'Unbound'}</div>
  <h1>${['The threshold','The lower halls','A quiet landing','The second fork','The brass door'][i]}</h1>
  <div class="route">${['Threshold','Fork','Landing','Archive','Rector'].map((a,j)=>`<span class="${i===j?'current':i>j?'past':''}">${a}</span>`).join('')}</div>
- <div class="mapgrid"><section><p>${['Choose your first room. The drill is a gentler start.','A folio opens the brass door once bound at the university.','The bells have stopped. You have time to make camp.','The ossuary offers silver at a cost.',g.trialDone?(g.bound?'The trial is over. Challenge the Rector or carry your spoils home.':'The trial is over. Return home and bind a folio to unseal the door.'):'You may fight one optional boss here, even while the brass door is sealed. Only the Rector holds the Atlas plate.'][i]}</p>
+ <div class="mapgrid"><section><p>${['Choose your first room. The drill is a gentler start.','For your first folio, try Silent Ward. Return safely after winning to bind it at the university.',g.papers&&!g.bound?'You have a folio. Return safely now and bind it to open the brass door next week.':'The bells have stopped. You have time to make camp.','The ossuary offers silver at a cost.',g.trialDone?(g.bound?'The trial is over. Challenge the Rector or carry your spoils home.':'The trial is over. Return home and bind a folio to unseal the door.'):'You may fight one optional boss here, even while the brass door is sealed. Only the Rector holds the Atlas plate.'][i]}</p>
  <div class="choices">${i===0?door('drill')+door('reading')+door('tiles'):i===1?door('lift')+door('ward')+door('pit'):i===2?btn('camp','<h2>Make camp</h2><p>+3 HP and −1 strain to each standing scholar.</p><strong>1 ration</strong>','panel door',!g.stock)+btn('walk','<h2>Keep walking</h2><p>Save your supplies for a rescue.</p>','panel door'):i===3?door('stairs')+door('armillary')+btn('ossuary','<h2>Ossuary</h2><p>One scholar takes 2 strain. No battle.</p><strong>3 silver</strong>','panel door'):g.bound?door('boss'):'<article class="panel"><h2>Sealed</h2><p>Bring a folio home and bind it in the Library. Return here on a later descent.</p></article>'}${i===4&&!g.trialDone?trials.map(door).join(''):''}</div>
  <div class="line">${btn('home',icon('home')+'Return safely',i===4?'gold':'')}<small>Bank all silver and folios.</small></div></section>
  <aside class="panel"><h3>Field dressings</h3><small>Restore 4 HP for 1 ration.</small>${g.team.map(h=>`<div class="fieldrow"><div class="line">${row(h)}${btn('dress:'+h.k,'Heal','mini',!h.hp||h.out||!g.stock||h.hp===h.max)}</div>${!h.out&&h.hp?progression(h):''}</div>`).join('')}</aside></div></main>`
@@ -160,7 +167,7 @@ function result(){
   const gain=g.gains?.find(t=>t.k===h.k)
   return '<div>'+row(h)+(gain?'<div class="earned">'+(gain.promoted?ranks[gain.level]+' · '+['','New techniques','Mastery available','All slots open'][gain.level]:'')+' +1 XP</div>':'')+'</div>'
  }).join('')}</div>`}
- <div class="actions">${g.spar?btn('spar:'+g.spar,'Retry','gold')+btn('arena','Practice encounters')+btn('menu','Title screen'):g.study?btn(g.lesson==='disk'?'disk':'study','Try again','gold')+btn(g.lesson==='disk'?'study':'disk',g.lesson==='disk'?'Triangle path':'Compass path')+btn('menu','Title screen'):end?btn('university','Visit university','gold'):btn('next',won&&g.key!=='boss'?'Continue descent':'Return to university','gold')+btn('log','Read log')}</div></div></main>`
+ <div class="actions">${g.spar?btn('spar:'+g.spar,'Retry','gold')+btn('arena','Practice encounters')+btn('menu','Title screen'):g.study?btn(g.lesson==='disk'?'disk':'study','Try again','gold')+btn(g.lesson==='disk'?'study':'disk',g.lesson==='disk'?'Triangle path':'Compass path')+btn('menu','Title screen'):end?btn('cathedral','Enter Chapter II','gold')+btn('university','Visit university'):btn('next',won&&g.key!=='boss'?'Continue descent':'Return to university','gold')+btn('log','Read log')}</div></div></main>`
 }
 
 function reset(k){selected=k??(g.page==='battle'?free(g)[0]?.k:g.team&&living(g)[0]?.k)??0;draft=[];mode='';targets=[]}
@@ -273,14 +280,14 @@ function battle(){
  return `<main class="combat">
  <div class="battlehead"><div><div class="kicker">${deploy?'Formation':g.study?'Field study':'The Ruined Academy'} · ${levels[g.level][0]} ${g.chart?'· '+g.chart:''}</div><h2>${rooms[g.key][0]}</h2></div>
  <div class="round">${deploy?'Deploy':'Round '+v.round}</div>
- <div class="actions">${g.study?btn(g.spar?'spar:'+g.spar:g.lesson==='disk'?'disk':'study','Restart','mini')+btn('menu','Exit','mini'):btn(deploy?'backmap':'retreat',deploy?'Back':'Withdraw','mini')}${!deploy?btn('pass','End round','mini'):''}</div></div>
+ <div class="actions">${!g.study&&!guidance?btn('advice','Show tips','mini'):''}${g.study?btn(g.spar?'spar:'+g.spar:g.lesson==='disk'?'disk':'study','Restart','mini')+btn('menu','Exit','mini'):btn(deploy?'backmap':'retreat',deploy?'Back':'Withdraw','mini')}${!deploy?btn('pass','End round','mini'):''}</div></div>
  <div class="arena"><aside><div class="kicker">Scholars</div>${team}</aside>
  <section class="middle">${board(v,preview)}<div class="legend">${deploy?'':v.key==='mirror'?'<span class="brass">◇ Pair here</span>':v.key==='choir'?'<span class="brass">Aim for sum 0</span>':v.enemies.some(e=>e.name==='Binder')?'<span class="brass">◆ Anchor</span>':''}<span>○ Move</span><span class="red">▧ Intent</span><span class="brass">${v.old?'◎ Echo now':'◌ Echo next'}</span></div></section>
  <aside><div class="kicker">Enemy intent</div>${enemies||'<p>All foes down</p>'}
  ${foes(v).some(e=>codex[e.name])?btn('rules',icon('book')+'Enemy rules','mini rules'):''}
  ${!deploy&&foes(v).length&&trials.includes(v.key)?`<div class="tip"><b>${v.enemies[0].intent.low?'Phase II':'Phase I'}</b><p>${v.key==='choir'?(v.enemies[0].intent.low?'Pair +1 with −1. Avoid 0 when balanced.':'Sum to zero to deal 7 through guard.'):(living(v).length===1?'Take the axis to return 4.':'Pair across the gold line to return 4 per pair.')}</p></div>`:''}
  ${v.level===2&&v.round>=4?'<p class="red">Ordeal · +1 strain and enemy guard at reveal</p>':''}
- ${g.study?practicePanel(v):''}
+ ${g.study?practicePanel(v):coach(v,deploy)}
  ${v.old?`<div class="tip brass">The double line rings for 3 this round.${v.fresh?' The dashed shape rings next round.':''}</div>`:v.fresh?'<div class="tip brass">The dashed outline rings next round.</div>':''}
  ${deploy?`<p>${rooms[g.key][4]}</p>`:`<div class="forecast">${btn('forecast',icon('eye')+'Forecast','mini '+(forecast?'active':''))}${forecast?`<small>If the round ends now</small><p>${living(v).map(t=>{let u=preview.team[t.k];return (t.hp!==u.hp||u.out||u.p!==t.p||u.strain!==t.strain)?t.name+' · '+(u.out||!u.hp?'Falls':u.hp+' HP'+(u.p!==t.p?' at '+coord(u.p):'')+(u.strain!==t.strain?' · '+u.strain+' strain':'')):''}).filter(Boolean).join('<br>')||'No projected losses.'}</p>`:''}</div>`}
  </aside></div>
@@ -289,7 +296,57 @@ function battle(){
  ${btn(deploy?'reveal':'commit',deploy?'Begin battle':draft.length?'Commit':'Pass turn','gold',!!mode)}</div>
  ${!deploy?`<small class="latest">${v.log.slice(0,2).join('  /  ')}</small>`:''}</section></main>`
 }
+let lesson=null,inTower=false
+function startLesson(part,index=0){
+ lesson={part,index}
+ close();menu=false;draw()
+ if(index===0)window.scrollTo(0,0)
+}
+function teach(){
+ const {part,index}=lesson,m=model(part,index)
+ g=m.g;selected=m.k;mode=m.mode;draft=[];targets=[]
+ const next=m.list[index]
+ if(!next)return `<main class="wrap short"><div class="panel ending">${seal()}<div class="kicker">Lesson ${part+1} complete</div><h1>${part?'You heard the second bell':'Four lamps still lit'}</h1><p>${part?'A construction hurts enemies now and everyone on its old mark next round. You moved both endpoints and let the floor do the work.':'You used three attacks before the Scribe could act. A red mark is a warning. You have time to change the outcome.'}</p><div class="actions">${part?btn(saved?'resume':'new',saved?'Continue Chapter I':'Begin Chapter I','gold'):btn('lesson:1','Next · Learn the echo','gold')}${btn('lesson:'+part,'Retry')+btn('menu','Title screen')}</div></div></main>`
+ const [title,why,how,action]=next
+ const v=copy(g);E.resolve(v)
+ const skill=action.startsWith('skill:')?action.split(':')[1]:mode
+ const people=living(g).map(h=>scholar(h,v.team[h.k])).join('')
+ return `<main class="classroom"><div class="line"><div class="kicker">First steps · ${part?'2 of 2 · The echo':'1 of 2 · A safe turn'}</div>${btn('menu','Exit lesson','mini')}</div>
+ <div class="studygrid"><div class="middle">${board(g,v)}<div class="legend"><span>○ Walk</span><span class="red">▧ Danger</span><span class="brass">◎ Echo</span></div></div>
+ <aside><div class="meter">${m.list.map((_,i)=>`<i class="${i<=index?'lit':''}"></i>`).join('')}</div><h2>${title}</h2><p>${why}</p><div class="direction" aria-live="polite">${how}</div>
+ <div class="lessonbar">${skill?btn('skill:'+skill,skill,mode?'active':''):''}${action==='commit'?btn('commit','Commit','gold'):''}</div>
+ <div class="pupils">${people}</div><div class="actions">${btn('previous','Back','mini',!index)+btn('lesson:'+part,'Restart','mini')+btn('menu','Skip lesson','mini')}</div>
+ </aside></div></main>`
+}
+function highlight(){
+ const m=lesson.part?echo:drills,expected=m[lesson.index]?.[3]
+ if(!expected)return
+ for(const t of app.querySelectorAll('[data-a]')){
+  if(t.dataset.a===expected)t.classList.add('beacon')
+  else if(!['previous','lesson','menu'].includes(t.dataset.a.split(':')[0]))t.tabIndex=-1
+ }
+}
+function coach(v,deploy){
+ if(v.study||!guidance)return ''
+ const e=foes(v)[0],focus=v.team[selected]
+ let tip=deploy?'Your formation is ready. You can leave it as it is. Press Begin battle to see the enemy’s plan.':
+  !e?'Commit to finish the room. Wounds and old echoes still resolve.':
+  v.old?.cells.includes(focus.p)?'The old gold echo will hit this scholar for 3. Move out of the mark or use Brace.':
+  v.key==='drill'?'Try Plumb, Thrust and Lancet on the Scribe. Commit each strike separately. Select Ysra or Maud to change the order.':
+  v.key==='ward'?'Kill a Leech before it bites. Use Clamp or Integral on anyone who starts bleeding. After victory, return safely to bank the folio.':
+  v.key==='boss'?'Odd rounds name two scholars. Put their line through the Rector. Even rounds reward standing within 2 of a friend.':
+  'Try a plan, then check Forecast. Undo is free until you commit. The red marks are where attacks will land.'
+ return `<div class="tip tutor">${tip} ${btn('advice','Hide tips','mini')}</div>`
+}
+let guidance=true
+const tower=cathedral({app,btn,portrait,hp,flash,tone,faculty:()=>saved?.won?party(saved):null,exit:()=>{inTower=false;menu=true;draw();window.scrollTo(0,0)}})
+
+
 function draw(){
+ if(lesson){
+  document.body.className=prefs.motion?'learning':'learning still'
+  app.innerHTML=teach();highlight();return
+ }
  document.body.className=[menu?'opening':'',prefs.motion?'':'still',prefs.large?'large':'',prefs.flash?'':'noflash'].join(' ')
  app.innerHTML=menu?title():top()+({hall,map:mapPage,battle,deploy:battle,result,ending:result}[g.page]())
  if(!menu&&g.prompts?.length&&!modal.open)show('strain')
@@ -420,6 +477,17 @@ function show(id,n){
 function close(){modal.close();overlay=''}
 function click(a){
  let [s,b,i]=a.split(':'),n=Number(b)
+ if(inTower)return tower.click(b,i)
+ if(s==='cathedral'){inTower=true;close();tower.open();return}
+ if(s==='lesson')return startLesson(n)
+ if(lesson){
+  if(['resume','new','menu'].includes(s))lesson=null
+  else if(s==='previous')return startLesson(lesson.part,Math.max(0,lesson.index-1))
+  else if((lesson.part?echo:drills)[lesson.index]?.[3]===a){
+   lesson.index++;tone(440);draw();return
+  }else return flash('Follow the glowing outline. You can go back or leave at any time.')
+ }
+ if(s==='advice'){guidance=!guidance;draw();return}
  if(busy()){if(s==='skip')cancelFx();return}
  if(s==='rules'||s==='arena')return show(s)
  if(s==='pace'){practiceLevel=n;return show('arena')}
@@ -505,6 +573,8 @@ modal.oninput=()=>wound()
 modal.onpointermove=e=>{if(e.buttons&&e.target.closest('#model')&&e.target.dataset.a?.startsWith('lab:'))click(e.target.dataset.a)}
 document.addEventListener('keydown',e=>{
  if(busy()){if(['Escape',' '].includes(e.key)){e.preventDefault();cancelFx()}return}
+ if(inTower)return tower.hotkey(e)
+ if(lesson){if(e.key==='Escape')click('menu');return}
  if(menu||modal.open||!['battle','deploy'].includes(g.page))return
  if(e.key==='Escape')click('undo')
  if(/^[1-4]$/.test(e.key))pick(Number(e.key)-1)

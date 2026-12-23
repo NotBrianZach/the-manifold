@@ -1,5 +1,7 @@
 import {advance,migrate,prepare,techniques} from './disciplines.js'
 import {extraRooms,visitors,trials,rooted,pattern,health} from './encounters.js'
+import * as V from './space.js'
+const {space,read,write}=V.flat
 const observe=new WeakMap()
 export function record(g,callback){if(callback)observe.set(g,callback);else observe.delete(g)}
 function frame(g,s,p,targets,shape){observe.get(g)?.(s,p,targets,shape)}
@@ -17,15 +19,14 @@ export const rooms={...extraRooms,
 }
 export const enemyTypes={...visitors,Cantor:[11,4],Leech:[5,5],Porter:[9,6],Witness:[7,8],Scribe:[8,9],Rector:[36,7]}
 export const copy=x=>JSON.parse(JSON.stringify(x))
-export const pts=Array.from({length:63},(_,i)=>71+i%9-Math.floor(i/9)*10)
-export const x=p=>p%10,y=p=>Math.floor(p/10),dist=(p,q)=>Math.hypot(x(p)-x(q),y(p)-y(q)),coord=p=>'('+x(p)+', '+y(p)+')'
+export const pts=[...space.points()].map(([x,y])=>write([x,8-y]))
+export const x=p=>p%10,y=p=>Math.floor(p/10),dist=(p,q)=>Math.sqrt(V.sq(read(p),read(q))),coord=p=>'('+x(p)+', '+y(p)+')'
 export const cross=(a,b,p)=>(x(b)-x(a))*(y(p)-y(a))-(y(b)-y(a))*(x(p)-x(a))
 export const signs=([a,b,c],p)=>[cross(a,b,p),cross(b,c,p),cross(c,a,p)]
 export function footprint(v,open=false,long=false){
- const [a,b,c]=v
- if(!c)return pts.filter(p=>!cross(a,b,p)&&(long||((x(p)-x(a))*(x(p)-x(b))+(y(p)-y(a))*(y(p)-y(b))<=0)))
- if(!cross(a,b,c))return []
- return pts.filter(p=>{const z=signs(v,p);return (Math.min(...z)>=0||Math.max(...z)<=0)&&(!open||!z.includes(0))})
+ const shape=V.simplex(v.map(read))
+ if(shape.rank!==v.length-1)return []
+ return pts.filter(p=>v.length===2&&long?shape.spans(read(p)):shape.contains(read(p),v.length===3&&open))
 }
 export const living=g=>g.team.filter(h=>h.hp>0&&!h.out)
 export const foes=g=>g.enemies.filter(e=>e.hp>0)
@@ -139,9 +140,7 @@ export function intent(g,e){
 }
 export function steps(g,h){
  let n=h.response==='Detachment'?3:h.response==='Fixation'&&!living(g).some(t=>t.id===h.fix&&dist(h.p,t.p)<=2)?1:2
- let found=[h.p]
- while(n--)for(let p of [...found])for(let d of [1,-1,10,-10])if(pts.includes(p+d)&&!found.includes(p+d)&&!at(g,p+d))found.push(p+d)
- return found.slice(1)
+ return space.reach(read(h.p),n,p=>at(g,write(p))).map(write)
 }
 function shove(g,h,t,n){
  if(rooted(t.name))return
@@ -176,9 +175,9 @@ function hit(g,t,n,src,kind='direct',bite=false){
 // Coordinates are encoded as 10*y + x. Check both axes before encoding
 // transformed points to avoid wrapping onto another row.
 function valid(X,Y){return X>=1&&X<=9&&Y>=1&&Y<=7?Y*10+X:null}
-export const sq=(a,b)=>(x(a)-x(b))**2+(y(a)-y(b))**2
-export function orbit(a,b){return valid(x(b)-y(a)+y(b),y(b)+x(a)-x(b))}
-export function reflect(a,c){return valid(2*x(c)-x(a),2*y(c)-y(a))}
+export const sq=(a,b)=>V.sq(read(a),read(b))
+export function orbit(a,b){return valid(...V.turn(read(a),read(b)))}
+export function reflect(a,c){return valid(...V.reflect(read(a),read(c)))}
 function pivots(g,a){
  return pts.filter(c=>sq(a,c)<=2&&!at(g,c)&&reflect(a,c)&&!at(g,reflect(a,c)))
 }
@@ -200,8 +199,8 @@ export function bank(a,b){
 }
 export function region(g,h,s,t){
  const a=h.p,v=[a,...t],b=t[0],all=living(g)
- if(s==='Compass')return {kind:s,v,cells:pts.filter(p=>sq(p,a)+sq(p,b)<=sq(a,b))}
- if(s==='Bisector')return {kind:s,v,cells:pts.filter(p=>sq(a,p)===sq(b,p))}
+ if(s==='Compass')return {kind:s,v,cells:pts.filter(p=>V.inBall(read(a),read(b),read(p)))}
+ if(s==='Bisector')return {kind:s,v,cells:pts.filter(p=>V.bisects(read(a),read(b),read(p)))}
  if(s==='Voronoi')return {kind:s,v:[a],cells:pts.filter(p=>all.every(u=>u===h||sq(p,a)<sq(p,u.p)))}
  const open=s==='Triangulate'&&!!h.alt,long=s==='Sightline'&&g.chart==='Long Hall'
  return {v,open,long,cells:footprint(v,open,long)}
