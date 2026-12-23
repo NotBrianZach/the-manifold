@@ -2,20 +2,20 @@
 
 A turn-based tactical RPG about geometry. In Chapter I, *The Ruined Academy*, four scholars descend through a university where each construction rings twice. A triangle that catches two foes this round can catch its author on the next.
 
-![The Ruined Academy](dist/abbey.png)
+![The Ruined Academy](game/abbey.png)
 
 ## Play locally
 
 Serve the static files from the repository root with Python 3.
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+python3 -m http.server 8000 --bind 127.0.0.1 --directory game
 ```
 
 On NixOS, you can run the same server without installing Python globally.
 
 ```sh
-nix shell nixpkgs#python3 -c python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+nix shell nixpkgs#python3 -c python3 -m http.server 8000 --bind 127.0.0.1 --directory game
 ```
 
 Open [localhost:8000](http://localhost:8000). The game uses native JavaScript modules. There is no build or dependency installation. Campaign progress lives in the browser for that origin.
@@ -42,10 +42,10 @@ The simulator tries four starting formations with a one-activation lookahead and
 
 | File | Purpose |
 | --- | --- |
-| `dist/engine.js` | Combat state, movement, geometry, turn resolution, and expeditions |
-| `dist/encounters.js` | Enemy patterns, boss phases, and difficulty |
-| `dist/disciplines.js` | Training, mastery paths, and save migration |
-| `dist/main.js` | Board, menus, input, audio, and local saves |
-| `dist/animation.js` | Target previews and combat animations |
+| `game/engine.js` | Combat state, movement, geometry, turn resolution, and expeditions |
+| `game/encounters.js` | Enemy patterns, boss phases, and difficulty |
+| `game/disciplines.js` | Training, mastery paths, and save migration |
+| `game/main.js` | Board, menus, input, audio, and local saves |
+| `game/animation.js` | Target previews and combat animations |
 
-The bundled fonts have their own licenses in [sans-license.txt](dist/sans-license.txt) and [serif-license.txt](dist/serif-license.txt).
+The bundled fonts have their own licenses in [sans-license.txt](game/sans-license.txt) and [serif-license.txt](game/serif-license.txt).

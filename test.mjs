@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import * as E from './dist/engine.js'
+import * as E from './game/engine.js'
 const {enter,depart,commit,reveal,resolve,returnHome,fresh,legal,act,study,copy,footprint}=E
 function play(g,k,...list){
  const h=g.team[k]
@@ -148,8 +148,8 @@ test('A rehearsed Long Hall formation beats the Rector with four survivors',()=>
  console.log('Long Hall clear',g.round,g.team.map(h=>h.hp))
 })
 
-import {migrate,prepare,rank,schools,equip,specialize,paths} from './dist/disciplines.js'
-import {aim,shapePath,capture} from './dist/animation.js'
+import {migrate,prepare,rank,schools,equip,specialize,paths} from './game/disciplines.js'
+import {aim,shapePath,capture} from './game/animation.js'
 test('New constructions snapshot the disk, equidistant lattice and strict Voronoi region',()=>{
  const g=study(),h=g.team[0]
  const disk=E.region(g,h,'Compass',[62])

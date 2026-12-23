@@ -1,6 +1,6 @@
 // Diagnostic deterministic, one-activation lookahead. Never models a human win rate.
-import * as E from './dist/engine.js'
-import {prepare,specialize} from './dist/disciplines.js'
+import * as E from './game/engine.js'
+import {prepare,specialize} from './game/disciplines.js'
 const order=[[0,1,2,3],[2,0,3,1],[3,1,2,0],[1,3,0,2]]
 const starts=[[22,62,42,31],[21,71,52,42],[32,31,52,51],[12,72,41,32]]
 function score(v){
