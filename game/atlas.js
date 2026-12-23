@@ -1,3 +1,4 @@
+import {chapterMark,tale,endings} from './chronicle.js'
 import * as L from './library.js'
 import {same,key} from './space.js'
 import {roles} from './engine.js'
@@ -29,7 +30,7 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
  }
  const heading=()=>`<div class="aHead"><span class="kicker">III &nbsp; ◆ &nbsp; The Unwritten Library</span><div>${screen==='play'?b('hints',hints?'Hints on':'Hints off','mini')+b('notes','Field notes','mini')+b('retry','Retry','mini'):''}${screen!=='intro'?b('home','Library','mini'):''}${b('exit','Title','mini')}</div></div>${warning}`
  function intro(){
-  return `<section class="aIntro"><div class="kicker">Chapter III &nbsp; / &nbsp; Ten leaves</div><h1>The Unwritten<br>Library</h1>
+  return `<section class="aIntro">${chapterMark(2)}<div class="kicker">Chapter III &nbsp; / &nbsp; Ten leaves</div><h1>The Unwritten<br>Library</h1>
    <p class="verse">“We found our names in the catalogue. Each appeared many times, in different hands, with different dates of death.”</p>
    <p>Two copies of a room sit one step apart. Walk between them. The first encounter starts with one scholar and one safe crossing.</p>
    ${save?b('resume',save.state==='clear'&&save.i===9?'Read the ending':'Continue · '+rooms[save.i][0],'gold big'):''}
@@ -163,9 +164,11 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   if(screen==='replace')html=`<section class="aPanel"><h2>Start again at the first leaf?</h2><p>This replaces the active Library encounter. Unlocked leaves stay available.</p>${b('home','Cancel')} ${b('start:0','Begin','gold')}</section>`
   if(screen==='clear'||screen==='lost'){
    const won=screen==='clear',end=g.i===9
+   if(won)tale.discover('leaf'+g.i)
    html=`<section class="aPanel">${face(art[g.i])}<div class="kicker">Leaf ${g.i+1} / 10 · ${g.round} rounds</div><h1>${won?end?'The unwritten ending':'The page turns':'The ink runs dry'}</h1>
     <p class="verse">${won?rooms[g.i][4]:g.seal?'The binding needs all five corners. Move off the middle world before the seal strikes.':g.i===7?'Keep all four scholars alive. Try one attack from each starting square.':'Leave the striped squares or brace before the end of the round.'}</p>
-    ${won&&end?'<p>The Witness returns the book. The fifth chair stands empty. Tomorrow’s page is blank.</p><p>Chapter III complete</p>':''}
+    ${won?tale.scene('leaf'+g.i):''}
+    ${won&&end?`<div class="lastWord">${Object.entries(endings).map(([id,[label]])=>b('ending:'+id,label,tale.ending===id?'gold':'')).join('')}</div><p>Chapter III complete</p>`:''}
     ${won&&!end?b('start:'+(g.i+1),'Next · '+rooms[g.i+1][0],'gold'):''}
     ${b('start:'+g.i,won?'Replay this leaf':'Retry encounter')} ${b('index','Contents')}</section>`
   }
@@ -175,6 +178,7 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
  function open(){screen='intro';draw(true)}
  function click(id,value){
   const n=Number(value)
+  if(id==='ending'&&screen==='clear'&&g.i===9){tale.decide(value);tone(440);return draw()}
   if(id==='exit')return exit()
   if(id==='home')return open()
   if(id==='level'){level=n;return draw()}

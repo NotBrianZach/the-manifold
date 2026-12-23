@@ -663,3 +663,38 @@ test('Library controller hands a turn to Ysra and completes the ten leaves throu
  }
  assert.match(app.html,/Chapter III complete/)
 })
+
+import {journal} from './game/chronicle.js'
+test('Chronicle restores earned pages only and keeps the chosen ending apart from combat',()=>{
+ const data=new Map()
+ const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+ const j=journal(storage)
+ assert.equal(j.count,1)
+ j.decide('fire')
+ assert.equal(j.ending,'')
+ j.recover({study:true,stats:{wins:1}},null,null)
+ assert.equal(j.count,1)
+ const academy={won:true},cathedral={team:[],clears:['porch','pipes','graves','vault']},library={highest:9,g:{i:9,state:'play'}}
+ j.recover(academy,cathedral,library)
+ assert.equal(j.count,19)
+ j.recover(academy,cathedral,library)
+ assert.equal(j.count,19)
+ assert.doesNotMatch(j.read(()=>'',18),/The Author’s last page/)
+ library.g.state='clear'
+ j.recover(null,null,library)
+ assert.equal(j.count,20)
+ for(const choice of ['fire','ink']){
+  j.decide(choice)
+  const restored=journal(storage)
+  assert.equal(restored.ending,choice)
+  assert.match(restored.read(()=>'',19),choice==='fire'?/onions/:/Present/)
+ }
+ assert.equal(data.size,1)
+ assert.ok(data.has('manifold.chronicle.1'))
+})
+test('Chronicle still works during a session without local storage',()=>{
+ const j=journal({getItem(){throw Error()},setItem(){throw Error()}})
+ j.discover('chalk');j.discover('chalk');j.discover('unknown')
+ assert.equal(j.count,2)
+ assert.match(j.read(()=>'',1),/slate/)
+})

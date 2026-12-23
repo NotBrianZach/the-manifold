@@ -6,7 +6,13 @@ In Chapter II, *The Inverted Cathedral*, the scholars learn to climb through ope
 
 In Chapter III, *The Unwritten Library*, every room has a neighbor in a fourth direction. Cross the veil, turn a column of enemies into a line across worlds, and trap the Author inside a four-dimensional simplex.
 
-![The Ruined Academy](game/abbey.png)
+![The scholars approach the Academy](game/descent.png)
+
+## The Chronicle
+
+Four scholars came down to supper. Someone had laid five places.
+
+Open **Chronicle** on the title screen to read the kitchen ledger. Encounters across all three chapters add pages, including different accounts from the two choir routes. The final choice changes the afterword and can be revisited from the Library ending. The Chronicle lives in its own browser save and recovers known milestones from older campaigns.
 
 ## Play locally
 
@@ -63,6 +69,8 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 
 | File | Purpose |
 | --- | --- |
+| `game/chronicle.js` | Shared story pages, chapter emblems, journal and ending choice |
+| `game/binding.css` | Chapter selection, route maps and journal styling |
 | `game/library.js` | Chapter III moves, encounters, spatial techniques and suggested actions |
 | `game/atlas.js` | Synchronized room views, previews, lessons and chapter saves |
 | `game/space.js` | Shared n-dimensional lattice, vector operations, affine rank and simplex containment |

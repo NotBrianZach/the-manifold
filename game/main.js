@@ -1,3 +1,4 @@
+import {chapterMark,tale} from './chronicle.js'
 import {atlas} from './atlas.js'
 import {rank, ranks, experience, thresholds, slots, schools, techniques, paths, equip, specialize, migrate} from './disciplines.js'
 import {point,outline,aim,capture,animate,busy,cancelFx} from './animation.js'
@@ -46,17 +47,15 @@ function portrait(h){let i=h.art??h.k
 function hp(h){return `<div class="hp"><i style="width:${h.hp/h.max*100}%"></i></div>`}
 function strain(h){return `<div class="strain" title="Strain ${h.strain} / 6">${Array.from({length:6},(_,i)=>`<i class="${i<h.strain?'on':''}"></i>`).join('')}</div>`}
 function title(){
- return `<main class="title"><div class="corner">${tool('toggleSound',prefs.sound?'sound':'mute','Sound effects')+tool('settings','gear','Settings')}</div><div class="mast">
- ${seal()}<h1><small>The</small>Manifold</h1>
- <div class="chapter">Three chapters <span>◆</span> A tactical descent</div>
- <nav class="chapters">
- ${btn(saved?'resume':'lesson:0',saved?'Continue the Academy':'Learn to play','gold begin')}
- ${btn(saved?'lesson:0':'new',saved?'Replay first steps':'I · The Ruined Academy','chapterpick')}
- ${btn('cathedral','II · The Inverted Cathedral','chapterpick second')}
- ${btn('library3','III · The Unwritten Library','chapterpick third')}
- ${btn('study',icon('study')+'Field study','plain')+btn('book',icon('book')+'Field book','plain')}
- ${btn('arena','Practice encounters','arena-link')}</nav>
- </div><footer>${blocked?'Storage unavailable · keep this tab open':saved?'Week '+saved.week+' · Saved on this device':'A tactical expedition in geometry'}</footer></main>`
+ const gates=[['The Ruined Academy',saved?'resume':'new',saved?'Continue · Week '+saved.week:'Begin the expedition'],['The Inverted Cathedral','cathedral','The second plate'],['The Unwritten Library','library3','The fifth chair']]
+ return `<main class="frontispiece"><div class="corner">${tool('toggleSound',prefs.sound?'sound':'mute','Sound effects')+tool('settings','gear','Settings')}</div>
+ <section class="inscription">
+ <div class="finial" aria-hidden="true">${seal()}</div>
+ <h1><small>The</small>Manifold</h1>
+ <p class="epigraph">Four scholars came down to supper.<br>Someone had laid five places.</p>
+ <nav class="gates" aria-label="Chapters">${gates.map(([title,action,sub],i)=>btn(action,chapterMark(i)+`<span><small>Chapter ${['I','II','III'][i]} <i>✦</i> ${sub}</small><strong>${title}</strong></span><i aria-hidden="true">›</i>`,'gateway gate'+i)).join('')}</nav>
+ <nav class="margins">${btn('lesson:0',icon('study')+(saved?'Replay first steps':'Learn to play'),'tome')+btn('story:0',icon('book')+'Chronicle'+(tale.count>1?'<small class="pagesFound">'+tale.count+'</small>':''),'tome')+btn('book','Field book','tome')+btn('arena','Practice encounters','tome')}</nav>
+ ${blocked?'<small>Storage unavailable · keep this tab open</small>':''}</section></main>`
 }
 function top(){
  let run=!!g.team
@@ -135,8 +134,9 @@ function hall(){
  tab==='Library'?`<article class="panel"><h2>Bind a chart</h2><p>Spend your first folio to open the brass door and choose a law for both sides. Change the law freely between expeditions.</p>
  ${!g.bound?btn('bind','Bind first folio','gold',!g.folios):charts()}
  <h3>Electives</h3><p>Research for one folio each. Equip a variant in the roster at two field marks.</p>${classes.map(k=>`<div class="line">${btn('learn:'+k,(g.learned.includes(k)?'Learned · ':'')+variants[k],'mini',g.learned.includes(k)||!g.folios||!g.bound)}<span>${variantText[k]}</span></div>`).join('')}</article>`:
- `<article class="panel"><h2>The vacant chairs</h2>${g.grave.map(h=>`<p>Week ${h.week} · ${h.name}, ${roles[h.k]}<br>${h.room} · Last technique: ${h.last||'none'} · Last carried by ${h.rescuer||'no one'}</p>`).join('')||'<p>Every chair is still occupied.</p>'}<h3>Campaign record</h3><p>${g.stats.wins} victories · ${g.stats.falls} falls · ${g.stats.retreats} retreats · ${g.stats.echoes} friendly echo hits</p></article>`
- return `<main class="wrap"><div class="kicker">Week ${g.week} · University</div><h1>The last faculty</h1>
+ `<article class="panel"><h2>The vacant chairs</h2>${g.grave.map(h=>`<p>Week ${h.week} · ${h.name}, ${roles[h.k]}<br>${h.room} · Last technique: ${h.last||'none'} · Last carried by ${h.rescuer||'no one'}</p>`).join('')||'<p>No names have been added this term. The fifth chair still stands by the stove.</p>'}<h3>Campaign record</h3><p>${g.stats.wins} victories · ${g.stats.falls} falls · ${g.stats.retreats} retreats · ${g.stats.echoes} friendly echo hits</p></article>`
+ return `<main class="wrap">${chapterMark(0)}<div class="kicker">Week ${g.week} · University</div><h1>The last faculty</h1>
+ ${g.week===1&&tab==='Roster'&&!g.stats.wins?tale.scene('supper'):''}
  <p>${g.summary||'The eastern stair has swallowed the faculty of medicine. Bring a research folio back from the abbey to unlock the Rector’s door.'}</p>
  ${g.won?btn('cathedral','Continue to Chapter II','gold'):g.week===1?`<div class="tutor tip">Your starting four are ready. Choose Descend and take Novice Drill, then Silent Ward. Training and the Library can wait. ${btn('lesson:0','Guided first steps','mini')}</div>`:''}
  ${difficulty(g.level)}
@@ -162,9 +162,12 @@ function mapPage(){
 }
 function result(){
  const won=g.result==='won',end=g.page==='ending'
+ const page=end?'plate':won&&!g.study&&!g.spar?(g.key==='boss'?'ledger':g.stage===0?'chalk':g.stage===1?'ward':null):null
+ if(page)tale.discover(page)
  return `<main class="wrap center"><div class="panel ending">${seal()}<div class="kicker">${end?'Chapter I complete':rooms[g.key][0]+' · Round '+g.round}</div>
  <h1>${end?'The first plate':won?'Room cleared':'The chairs fall silent'}</h1>
  <p>${end?'You set the brass plate against the west window. By moonlight, its lines resolve into a map of the university. The Rector’s chamber is your office. Beneath your desk, a stair descends into the infirmary.':g.study?'Field study complete. Your campaign is unchanged.':won?reward(g.key):'No scholar returned. The university will remember them.'}</p>
+ ${page?tale.scene(page):''}
  ${end?'':`<div class="summary">${g.team.map(h=>{
   const gain=g.gains?.find(t=>t.k===h.k)
   return '<div>'+row(h)+(gain?'<div class="earned">'+(gain.promoted?ranks[gain.level]+' · '+['','New techniques','Mastery available','All slots open'][gain.level]:'')+' +1 XP</div>':'')+'</div>'
@@ -456,6 +459,8 @@ function wound(reset=false){
 function show(id,n){
  overlay=id
  let content=''
+ modal.classList.toggle('readingDesk',id==='story')
+ if(id==='story')content=tale.read(btn,n)
  if(id==='book')content=book()
  if(id==='arena')content=arena()
  if(id==='rules')content='<h2>Enemy rules</h2>'+g.enemies.filter(e=>codex[e.name]).map(e=>`<article class="entry">${portrait(e)}<div><strong>${e.name}</strong><p>${codex[e.name]}</p></div></article>`).join('')
@@ -477,6 +482,7 @@ function show(id,n){
  }
  modal.innerHTML=(id==='strain'?'':tool('close','close','Close'))+content
  if(!modal.open){modal.showModal();modal.scrollTop=0}
+ if(id==='story')modal.scrollTop=0
  if(id==='book'){lab(true);wound(true)}
 }
 function close(){modal.close();overlay=''}
@@ -496,6 +502,7 @@ function click(a){
  }
  if(s==='advice'){guidance=!guidance;draw();return}
  if(busy()){if(s==='skip')cancelFx();return}
+ if(s==='story')return show('story',n)
  if(s==='rules'||s==='arena')return show(s)
  if(s==='pace'){practiceLevel=n;return show('arena')}
  if(s==='spar'){

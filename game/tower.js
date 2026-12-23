@@ -1,3 +1,4 @@
+import {chapterMark,tale} from './chronicle.js'
 import * as C from './cathedral.js'
 import {copy,roles} from './engine.js'
 import {levels} from './encounters.js'
@@ -40,9 +41,10 @@ export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,facul
  }
  function intro(){
   const old=backup&&backup.page!=='won'
-  return `<main class="prologue"><div class="kicker">Chapter II   ·   A descent in three dimensions</div><h1>The Inverted<br>Cathedral</h1>
+  return `<main class="prologue">${chapterMark(1)}<div class="kicker">Chapter II   ·   A descent in three dimensions</div><h1>The Inverted<br>Cathedral</h1>
    <p>“We put the Rector’s plate against the window. The floor beneath our feet became a ceiling.”</p>
-   <p>The plate lets the four scholars climb through open air. Learn one floor at a time, then fold the whole room into a weapon.</p>
+   <p>The bell overhead sounds twice. Ivo answers with three strokes on the brass plate. Someone on the other side laughs.</p>
+   <p>Use the plate to climb through open air. Find the keeper of the bell.</p>
    ${old?b('resume','Continue · '+(backup.page==='fight'?C.chambers[backup.id][0]:'Cathedral'),'gold big'):''}
    <div class="line levels">${levels.map(([name],i)=>b('level:'+i,name,difficulty===i?'active':'')).join('')}</div>
    <small>${['Two free guard each round. Recommended for learning.','Standard health and attacks.','Enemies have 25% more HP and hit harder from round 4.'][difficulty]}</small>
@@ -53,6 +55,7 @@ export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,facul
   return `<aside class="panel supplies"><h3>Field party</h3><p>${g.salves} salves · 6 HP each</p>${g.team.map(h=>`<div class="line">${portrait(h)}<div class="grow"><strong>${h.name}</strong>${hp(h)}<small>${h.hp}/${h.max} · ${h.strain} strain</small></div>${b('heal:'+h.k,'Heal','mini',h.hp===h.max||!g.salves)}</div>`).join('')}</aside>`
  }
  function map(){
+  tale.discover('bell')
   const choice=C.route[g.stage],first=g.stage===0
   return `<main class="wrap"><div class="kicker">${levels[g.level][0]} · ${g.clears.length} rooms cleared</div><h1>${['The lower stair','A fork in the choir','The open crypt','A choice of vows','The Architect waits'][g.stage]}</h1>
    <div class="route">${['Bell','Choir','Burial','Rest','Vault'].map((s,i)=>`<span class="${i===g.stage?'current':i<g.stage?'past':''}">${s}</span>`).join('')}</div>
@@ -64,11 +67,13 @@ export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,facul
  }
  function interlude(){
   const {page,id}=g,won=page==='won'
-  if(page==='rest')return `<main class="wrap short"><div class="kicker">Sanctuary · Strain cleared on departure</div><h1>Two offerings</h1><p>A spring drips upward into the hand of an iron saint. You have time for one blessing.</p><div class="choices">${b('rest:spring','<h2>Drink</h2><p>Restore everyone to full health.</p>','panel door')+b('rest:iron','<h2>Take the iron</h2><p>Heal 6 each and gain 1 guard every round for the rest of the descent.</p>','panel door')}</div></main>`
+  if(page==='rest')return `<main class="wrap short"><div class="kicker">Sanctuary · Strain cleared on departure</div><h1>Two offerings</h1><p>Water drips upward into the hand of an iron saint. In the palm, someone has scratched a message with the tip of a spoon. “If you find my ticket, tell them I still have the book.”</p><p>You have time for one blessing.</p><div class="choices">${b('rest:spring','<h2>Drink</h2><p>Restore everyone to full health.</p>','panel door')+b('rest:iron','<h2>Take the iron</h2><p>Heal 6 each and gain 1 guard every round for the rest of the descent.</p>','panel door')}</div></main>`
+  if(page!=='lost')tale.discover(id)
   const story={porch:'The bell struck an empty floor. Your third techniques are now ready. Try the Fencer’s Dive from above.',pipes:'A column can reach through every floor. Keep this in mind when the Undertaker draws a whole plane.',pendulum:'The shadows fall still. Below, a figure lays out a sheet of marble as thin as paper.',graves:'Three points can define a plane. Pull a fourth point away from it and you have a solid. You will need one soon.',rose:'The fragments lodge in the plate. Everyone gains 3 maximum HP and heals 6. You find two salves.'}
   return `<main class="wrap short"><div class="panel ending">${portrait({art:g.enemies[0].art})}<div class="kicker">${C.chambers[id][0]} · ${g.round} rounds</div>
   <h1>${won?'The second plate':page==='lost'?'The vault falls silent':'Chamber cleared'}</h1>
   <p>${won?'The Architect hands you a drawing of the cathedral from outside. You turn it over. The back shows the same room, viewed from a direction none of you can point to.':page==='lost'?(alive(g).length?'The shell was still closed when a corner fell. Keep all four alive until the shell breaks.':'All four lamps went dark. The doorway remembers your party.'):story[id]}</p>
+  ${page==='lost'?'':tale.scene(id)}
   ${won?`<p class="brass">Chapter II complete · ${g.clears.length} rooms · ${g.rounds} rounds · ${levels[g.level][0]}</p>`:''}
   ${g.fallen?.length&&page==='clear'?`<p>Back on their feet at 1 HP · ${g.fallen.join(', ')}</p>`:''}
   <div class="summary">${g.team.map(h=>`<div>${h.name} · ${h.hp}/${h.max} HP${hp(h)}</div>`).join('')}</div>
