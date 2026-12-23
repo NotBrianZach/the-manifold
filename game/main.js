@@ -1,3 +1,4 @@
+import {atlas} from './atlas.js'
 import {rank, ranks, experience, thresholds, slots, schools, techniques, paths, equip, specialize, migrate} from './disciplines.js'
 import {point,outline,aim,capture,animate,busy,cancelFx} from './animation.js'
 import {levels,visitors,codex,trials,depth} from './encounters.js'
@@ -47,11 +48,12 @@ function strain(h){return `<div class="strain" title="Strain ${h.strain} / 6">${
 function title(){
  return `<main class="title"><div class="corner">${tool('toggleSound',prefs.sound?'sound':'mute','Sound effects')+tool('settings','gear','Settings')}</div><div class="mast">
  ${seal()}<h1><small>The</small>Manifold</h1>
- <div class="chapter">Two chapters <span>◆</span> A tactical descent</div>
+ <div class="chapter">Three chapters <span>◆</span> A tactical descent</div>
  <nav class="chapters">
  ${btn(saved?'resume':'lesson:0',saved?'Continue the Academy':'Learn to play','gold begin')}
  ${btn(saved?'lesson:0':'new',saved?'Replay first steps':'I · The Ruined Academy','chapterpick')}
  ${btn('cathedral','II · The Inverted Cathedral','chapterpick second')}
+ ${btn('library3','III · The Unwritten Library','chapterpick third')}
  ${btn('study',icon('study')+'Field study','plain')+btn('book',icon('book')+'Field book','plain')}
  ${btn('arena','Practice encounters','arena-link')}</nav>
  </div><footer>${blocked?'Storage unavailable · keep this tab open':saved?'Week '+saved.week+' · Saved on this device':'A tactical expedition in geometry'}</footer></main>`
@@ -339,7 +341,10 @@ function coach(v,deploy){
  return `<div class="tip tutor">${tip} ${btn('advice','Hide tips','mini')}</div>`
 }
 let guidance=true
-const tower=cathedral({app,btn,portrait,hp,flash,tone,faculty:()=>saved?.won?party(saved):null,exit:()=>{inTower=false;menu=true;draw();window.scrollTo(0,0)}})
+let inLibrary=false
+const library=atlas({app,btn,portrait,flash,tone,exit:()=>{inLibrary=false;menu=true;draw();window.scrollTo(0,0)}})
+function openLibrary(){inTower=false;inLibrary=true;close();library.open()}
+const tower=cathedral({openLibrary,app,btn,portrait,hp,flash,tone,faculty:()=>saved?.won?party(saved):null,exit:()=>{inTower=false;menu=true;draw();window.scrollTo(0,0)}})
 
 
 function draw(){
@@ -477,6 +482,8 @@ function show(id,n){
 function close(){modal.close();overlay=''}
 function click(a){
  let [s,b,i]=a.split(':'),n=Number(b)
+ if(inLibrary)return library.click(b,i)
+ if(s==='library3')return openLibrary()
  if(inTower)return tower.click(b,i)
  if(s==='cathedral'){inTower=true;close();tower.open();return}
  if(s==='lesson')return startLesson(n)
@@ -573,6 +580,7 @@ modal.oninput=()=>wound()
 modal.onpointermove=e=>{if(e.buttons&&e.target.closest('#model')&&e.target.dataset.a?.startsWith('lab:'))click(e.target.dataset.a)}
 document.addEventListener('keydown',e=>{
  if(busy()){if(['Escape',' '].includes(e.key)){e.preventDefault();cancelFx()}return}
+ if(inLibrary)return library.hotkey(e)
  if(inTower)return tower.hotkey(e)
  if(lesson){if(e.key==='Escape')click('menu');return}
  if(menu||modal.open||!['battle','deploy'].includes(g.page))return

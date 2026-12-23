@@ -519,3 +519,147 @@ test('a scholar may cast before walking, once each per turn',()=>{
  C.commit(g,null)
  assert.ok(C.moves(g,h).length&&C.targets(g,h,'Brace').length)
 })
+
+import * as L from './game/library.js'
+test('crossing changes only w, previews cancel damage and leave the original state alone',()=>{
+ const g=L.begin(),h=g.team[0],p=[2,2,2,3]
+ assert.equal(L.loss(g,h),4)
+ const v=L.plan(g,0,[p,'Ray'])
+ assert.equal(L.loss(v,v.team[0]),0)
+ assert.equal(v.hp,3)
+ assert.equal(g.hp,6)
+ assert.deepEqual(h.p,[2,2,2,2])
+ assert.throws(()=>L.walk(v,0,h.p))
+ assert.throws(()=>L.cast(v,0,'Brace'))
+ assert.throws(()=>L.walk(g,0,[2,2,2,1]))
+})
+test('the cage has a fourth exit, and correspondence attacks extend through it',()=>{
+ const g=L.begin(1)
+ assert.ok(L.moves(g,g.team[0]).every(p=>p[3]===3))
+ assert.ok(!L.actions(g,g.team[0]).some(a=>a.damage))
+ L.walk(g,0,[2,3,2,3])
+ assert.ok(L.actions(g,g.team[0]).some(a=>a.damage))
+ const c=L.begin(2)
+ assert.ok([2,3].every(w=>L.danger(c,[2,2,2,w])))
+ assert.ok(!L.danger(c,[3,2,2,2]))
+})
+test('a blocked turn cannot overlap a scholar, four turns restore the coils, piercing hits all three',()=>{
+ const g=L.begin(6),start=structuredClone(g.parts)
+ for(let n=0;n<4;n++)g.parts=L.rotated(g)
+ assert.deepEqual(g.parts,start)
+ const blocked=structuredClone(g)
+ blocked.team[2].p=[3,3,2,3]
+ assert.equal(L.rotated(blocked),null)
+ assert.throws(()=>L.cast(g,2,'Transversal'))
+ L.cast(g,0,'Quarter turn')
+ assert.deepEqual(g.parts,[1,2,3].map(w=>[3,3,2,w]))
+ L.cast(g,2,'Transversal')
+ assert.equal(g.max-g.hp,12)
+})
+test('Bookworm swaps with an occupant and the Cartographer projects fixed lines',()=>{
+ const g=L.begin(3)
+ g.team[0].p=[3,3,2,2]
+ for(const t of g.team)L.commit(g,t.k)
+ assert.deepEqual(g.team[0].p,[3,3,2,1])
+ const c=L.begin(5)
+ assert.ok(L.danger(c,[2,2,2,1]))
+ L.walk(c,0,[2,2,1,2])
+ assert.ok(L.danger(c,[2,2,2,2]))
+ assert.ok(!L.danger(c,c.team[0].p))
+})
+test('opposite vectors have the same span and cannot earn a second direction',()=>{
+ const g=L.begin(7)
+ L.cast(g,0,'Ray')
+ g.team[1].p=[4,3,2,2]
+ assert.equal(L.actions(g,g.team[1]).find(a=>a.name==='Hammer').damage,0)
+ assert.equal(g.basis.length,1)
+})
+test('a four-dimensional enclosure needs a strict interior and accepts non-template solutions',()=>{
+ const g=L.begin(8)
+ assert.equal(L.hull(g).contains(L.center,true),false)
+ g.team.forEach((h,k)=>h.p=L.pads[k])
+ assert.equal(L.hull(g).rank,4)
+ assert.equal(L.hull(g).contains(L.center,true),true)
+ assert.equal(L.hull(g).contains(L.pads[0],true),false)
+ const v=L.begin(8)
+ for(let k=0;k<4&&v.state==='play';k++){
+  const [x,y,z,w]=L.pads[k]
+  L.walk(v,k,[x,y,4-z,w])
+ }
+ assert.equal(v.state,'clear')
+})
+test('hand boosts damage, eye rotates, heart heals unless silenced',()=>{
+ const g=L.begin(9)
+ assert.equal(L.threat(g),9)
+ L.cast(g,0,'Ray · Hand')
+ assert.equal(L.threat(g),6)
+ assert.equal(L.regen(g),3)
+ for(const h of g.team)L.commit(g,h.k)
+ assert.equal(g.hp,g.max)
+ assert.equal(new Set(g.parts.map(p=>p[2])).size,3)
+ const v=L.begin(9)
+ L.cast(v,0,'Extrude')
+ assert.equal(L.regen(v),0)
+ assert.equal(v.muted.length,3)
+})
+for(const level of [0,1,2])test('ten Library encounters with legal hints and mid-fight save round trips, level '+level,()=>{
+ for(let i=0;i<L.rooms.length;i++){
+  let g=L.begin(i,level)
+  for(let turn=0;turn<60&&g.state==='play';turn++){
+   const h=L.free(g)[0]
+   for(let a=0;a<3;a++){
+    const choice=L.guide(g,h)
+    if(choice==='Commit')break
+    if(Array.isArray(choice))L.walk(g,h.k,choice)
+    else L.cast(g,h.k,choice)
+   }
+   if(g.state==='play')L.commit(g,h.k)
+   const tiles=[...L.live(g).map(t=>t.p),...g.parts,...g.walls]
+   assert.equal(new Set(tiles.map(V.key)).size,tiles.length)
+   g=JSON.parse(JSON.stringify(g))
+  }
+  assert.equal(g.state,'clear','leaf '+i)
+  if(i>=8)assert.ok(g.broken)
+ }
+})
+
+import {atlas} from './game/atlas.js'
+test('Library controller hands a turn to Ysra and completes the ten leaves through rendered controls',()=>{
+ let record,buttons=[]
+ const noop=()=>{}
+ const app={addEventListener:noop,set innerHTML(v){this.html=v}}
+ const env={document:{body:{}},scrollTo:noop,localStorage:{getItem:()=>record,setItem:(key,v)=>{record=v}}}
+ const btn=(id,text,cl,disabled)=>{
+  if(!disabled)buttons.push({id:id.slice(6),text,cl})
+  return text
+ }
+ const ui=atlas({app,btn,tone:noop,portrait:()=>'',flash:assert.fail},env)
+ function press(id){
+  assert.ok(buttons.some(b=>b.id===id),id)
+  buttons=[]
+  ui.click(...id.split(':'))
+ }
+ ui.open()
+ press('new')
+ press('tile:2,2,2,3')
+ assert.match(app.html,/Everyone safe/)
+ press('undo')
+ assert.match(app.html,/Elian −4 HP/)
+ let rotation=false
+ for(let step=0;step<400;step++){
+  const {g}=JSON.parse(record)
+  if(g.state==='clear'){
+   if(g.i===9)break
+   press('start:'+(g.i+1));continue
+  }
+  if(rotation){
+   assert.match(app.html,/Ysra here/)
+   rotation=false
+  }
+  const action=buttons.find(b=>b.cl.includes('prompt'))||buttons.find(b=>b.id==='more')
+  assert.ok(action,'no hint on '+g.i)
+  if(action.id==='commit'&&g.i===6&&g.round===1&&!g.team[0].done)rotation=true
+  press(action.id)
+ }
+ assert.match(app.html,/Chapter III complete/)
+})

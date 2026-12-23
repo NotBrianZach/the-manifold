@@ -4,6 +4,8 @@ A turn-based tactical RPG about geometry. In Chapter I, *The Ruined Academy*, fo
 
 In Chapter II, *The Inverted Cathedral*, the scholars learn to climb through open air. Dodge planes of falling stone, cross spherical shells, and enclose the Architect of Graves inside a tetrahedron.
 
+In Chapter III, *The Unwritten Library*, every room has a neighbor in a fourth direction. Cross the veil, turn a column of enemies into a line across worlds, and trap the Author inside a four-dimensional simplex.
+
 ![The Ruined Academy](game/abbey.png)
 
 ## Play locally
@@ -39,6 +41,14 @@ The three numbers on each tile give its column, row and floor. In the first room
 
 After the first bell, choose a route through the choir. Study the burial plane, rest, and decide whether to risk the rose window. In the vault, use the gold corners for a suggested solution or devise another formation. All four scholars must survive until the Architect lies strictly inside their tetrahedron.
 
+## The Unwritten Library
+
+Choose III on the title screen or continue after the Architect. Pilgrim starts with one scholar, one floor and two copies of a room. Follow the white ring to cross. The hollow letter marks the corresponding square. Check the forecast, choose Ray, then commit. Committed turns are saved separately from the other chapters.
+
+The ten encounters introduce one idea at a time. Beginning with the fourth, use **Show a move** if you want an example. Turn hints off for independent play. Revisit unlocked encounters from the Library entrance. Your party starts each encounter at full health.
+
+Each position is a one-based vector (column, row, floor, room). The final board has 5 × 5 × 3 × 3 positions. The boards share a camera and floor selection. The all-floors view shows every slice at once. A quarter turn in the floor–room plane can bring three enemy parts into alignment for Transversal. At the seal, the Witness holds the fifth corner. Any full-dimensional simplex with the seal strictly inside succeeds.
+
 ## Development
 
 Use a recent Node.js release (22.18 or newer) for the tests and deterministic combat simulations.
@@ -53,6 +63,8 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 
 | File | Purpose |
 | --- | --- |
+| `game/library.js` | Chapter III moves, encounters, spatial techniques and suggested actions |
+| `game/atlas.js` | Synchronized room views, previews, lessons and chapter saves |
 | `game/space.js` | Shared n-dimensional lattice, vector operations, affine rank and simplex containment |
 | `game/lessons.js` | Guided combat using the Academy rules |
 | `game/cathedral.js` | Chapter II encounters, party, checkpoint and turn rules |

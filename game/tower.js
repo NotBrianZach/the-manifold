@@ -5,7 +5,7 @@ import {volume} from './volume.js'
 import {same,key} from './space.js'
 const saveKey='manifold.cathedral.1'
 const {alive,foes,floors,position,at,pads}=C
-export function cathedral({btn,portrait,hp,app,flash,tone,exit,faculty}){
+export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,faculty}){
  let g,k=0,yaw=0,slice=0,mode='',draft=[],showPads=true,rods=false,hints=true,difficulty=1,backup,stash
  try{backup=JSON.parse(localStorage.getItem(saveKey))}catch{}
  const b=(id,label,cl='',off=false,title='')=>btn('v:'+id,label,cl,off,title)
@@ -72,7 +72,7 @@ export function cathedral({btn,portrait,hp,app,flash,tone,exit,faculty}){
   ${won?`<p class="brass">Chapter II complete · ${g.clears.length} rooms · ${g.rounds} rounds · ${levels[g.level][0]}</p>`:''}
   ${g.fallen?.length&&page==='clear'?`<p>Back on their feet at 1 HP · ${g.fallen.join(', ')}</p>`:''}
   <div class="summary">${g.team.map(h=>`<div>${h.name} · ${h.hp}/${h.max} HP${hp(h)}</div>`).join('')}</div>
-  ${won?b('exit','Title screen','gold'):page==='lost'?b('retry','Retry room','gold')+b('leave','Return to doorway'):b('next','Continue','gold')}</div></main>`
+  ${won?b('library','Continue to Chapter III','gold')+b('exit','Title screen'):page==='lost'?b('retry','Retry room','gold')+b('leave','Return to doorway'):b('next','Continue','gold')}</div></main>`
  }
  function tip(v){
   const h=v.team[k],boss=v.id==='vault',goal=pads[k]
@@ -156,6 +156,7 @@ export function cathedral({btn,portrait,hp,app,flash,tone,exit,faculty}){
  }
  function click(id,value,confirmed=false){
   const n=Number(value)
+  if(id==='library')return openLibrary()
   if(id==='exit'){exit();return}
   if(id==='home')return open()
   if(id==='help'||id==='log'){
