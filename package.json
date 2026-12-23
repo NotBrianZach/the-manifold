@@ -1,0 +1,1 @@
+{"name":"the-manifold","private":true,"type":"module","scripts":{"test":"node --test test.mjs","balance":"node balance.mjs"}}

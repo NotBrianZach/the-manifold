@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as E from './dist/engine.js'
+const {enter,depart,commit,reveal,resolve,returnHome,fresh,legal,act,study,copy,footprint}=E
+function play(g,k,...list){
+ const h=g.team[k]
+ assert(g.page==='battle'&&E.free(g).includes(h))
+ let moved=false,used=false
+ for(let [s,...targets] of list){
+  for(let i=0;i<targets.length;i++)
+   assert(legal(g,h,s,targets.slice(0,i),moved).includes(targets[i]),h.name+' at '+h.p+' cannot '+s+' '+targets)
+  if(s==='Move'){assert(!moved);moved=true}
+  else {assert(!used);used=true}
+  act(g,k,s,targets)
+ }
+ commit(g,k);while(g.prompts?.length){const id=g.prompts.shift();g.team.find(h=>h.id===id).response="Detachment"}
+}
+const move=p=>['Move',p],shot=p=>['Lancet',p],stab=p=>['Thrust',p],plumb=p=>['Plumb',p],line=p=>['Sightline',p]
+function start(g,key){enter(g,key);reveal(g)}
+test('Boundary, degeneracy and full lines',()=>{
+ assert(!footprint([22,62,46]).includes(55))
+ assert(footprint([22,62,48]).includes(55))
+ assert(!footprint([22,62,48],true).includes(55))
+ assert(!footprint([22,42,62]).length)
+ assert.deepEqual(footprint([42,44],false,true),[41,42,43,44,45,46,47,48,49])
+})
+for(const quick of [true,false])test('Study '+(quick?'immediate':'echo')+' victory',()=>{
+ let g=study()
+ play(g,2,stab(44),move(48));play(g,0,['Triangulate',62,48])
+ assert.deepEqual(g.enemies.map(t=>t.hp),[3,0])
+ if(quick)play(g,3,shot(44))
+ else{
+  play(g,3,move(31),['Clamp',31]);play(g,1,['Vow',48])
+  let clone=copy(g)
+  for(let v of [g,clone]){play(v,0,move(21));play(v,1,move(61));play(v,2,move(49));play(v,3)}
+  assert.deepEqual(copy(g),clone)
+ }
+ assert.equal(g.result,'won');assert.deepEqual(g.team.map(t=>t.hp),quick?[16,24,18,1]:[16,22,18,3])
+})
+test('Fallen author and last-chance rescue',()=>{
+ let g=study()
+ play(g,2,stab(44),move(48));play(g,0,['Triangulate',62,48])
+ g.team[0].hp=1;g.team[0].b=1
+ play(g,3,move(31),['Clamp',31]);play(g,1,['Vow',48])
+ assert(E.body(g.team[0]));assert(g.old.cells.includes(44))
+ play(g,3,move(21),['Carry',22]);commit(g,null)
+ assert.equal(g.result,'won');assert.equal(g.stock,2)
+ returnHome(g);assert.equal(g.roster[0].friend,3);assert.equal(g.picked[0],4)
+})
+test('Wipe and replacement party',()=>{
+ let g=study();for(let h of g.team)h.b=h.hp=4
+ resolve(g);assert.equal(g.result,'lost');returnHome(g)
+ assert.equal(g.grave.length,4);assert.deepEqual(g.picked,[4,5,6,7])
+ depart(g);start(g,'lift');assert.equal(E.living(g).length,4)
+})
+test('Strain and patient recovery',()=>{
+ let g=study();E.stricken(g,g.team[0],8);assert.deepEqual(g.prompts,[0])
+ E.carry(g.team[1]);g.loot=5;g.papers=3;E.retreat(g)
+ assert.equal(g.folios,1);assert.equal(g.silver,8);assert.equal(g.picked[1],5)
+ depart(g);returnHome(g);assert.equal(g.roster[1].rest,false)
+})
+function drill(g){
+ start(g,'drill');play(g,0,plumb(44));play(g,2,stab(44));play(g,3,shot(44))
+ assert.equal(g.result,'won')
+}
+function ward(g){
+ start(g,'ward')
+ play(g,2,stab(44),move(43));play(g,3,shot(44),move(33));play(g,1,move(64),['Brace',64]);play(g,0,move(24),plumb(55))
+ play(g,2,move(45),stab(55));play(g,0,plumb(36));play(g,3,shot(36));play(g,1,move(54),['Shoulder',55])
+ play(g,0,plumb(36));play(g,3,shot(36));assert.equal(g.result,'won')
+}
+test('Two descents from the starting roster through the brass door',()=>{
+ let g=fresh();depart(g);drill(g);ward(g);returnHome(g)
+ assert.equal(g.folios,1);assert.equal(g.week,2)
+ g.folios--;g.bound=true;g.chart='Long Hall';depart(g);drill(g);ward(g)
+ g.stock--;for(let t of E.living(g))t.hp=Math.min(t.max,t.hp+3)
+ E.stricken(g,g.team[1],2);g.loot+=3
+ start(g,'boss')
+ play(g,2,move(44),['Brace',44]);play(g,3,move(33),shot(45));play(g,0,move(42),line(44));play(g,1,move(52),['Brace',52])
+ play(g,0,line(44),move(32));play(g,2,stab(45),move(54));play(g,3,shot(45));play(g,1,move(53),['Shelter',53])
+ play(g,0,line(33),move(42));play(g,3,shot(45));play(g,2,stab(45));play(g,1,['Vow',42])
+ for(let n=0;n<8&&!g.result;n++){
+  for(let k of [0,2,3,1]){
+   let h=g.team[k]
+   if(g.result||h.out||!h.hp)continue
+   if(k===0){const ally=g.team.find(t=>t!==h&&t.hp&&!t.out&&footprint([t.p,h.p],false,true).includes(45))
+    play(g,0,ally?line(ally.p):plumb(45))}
+   else if(k===2)play(g,2,stab(45))
+   else if(k===3)play(g,3,shot(45))
+   else play(g,1,['Brace',h.p])
+  }
+ }
+ assert.equal(g.result,'won',g.log.slice(0,12).join(' / '));assert(g.plate)
+ console.log('Rector defeated in round',g.round,g.team.map(h=>h.hp))
+ returnHome(g);assert.equal(g.page,'ending')
+})
+test('Rector locks the farthest pair, tracks movement, and punishes isolation',()=>{
+ let g=fresh();depart(g);enter(g,'boss')
+ // The starting two corners are the farthest pair on column two.
+ reveal(g)
+ const boss=g.enemies[0]
+ assert.deepEqual(boss.intent.targets,[0,1])
+ assert(!E.intent(g,boss).self)
+ // Verify the changed direction using a separate legal board state.
+ g.team[0].p=25;g.team[1].p=65
+ assert(E.intent(g,boss).self)
+ resolve(g)
+ assert.equal(boss.seals,2);assert.equal(boss.hp,32)
+ assert.deepEqual(E.intent(g,boss).cells,[25,65])
+ boss.hp=18;g.team[2].p=43;g.team[3].p=33;resolve(g);assert(boss.intent.double)
+ assert(E.intent(g,boss).cells.includes(49))
+})
+test('Two separate seals can break on the same turn',()=>{
+ let g=fresh();depart(g);start(g,'boss')
+ g.team[0].p=25;g.team[1].p=65
+ g.old={v:[42,48],cells:footprint([42,48])}
+ resolve(g);assert.equal(g.enemies[0].hp,31);assert.equal(g.enemies[0].seals,1)
+})
+test('Replays with chart guard and push remain deterministic',()=>{
+ let g=fresh();depart(g);g.chart='Close Hall';start(g,'lift')
+ const clone=copy(g)
+ assert(g.team[0].guard);resolve(g);resolve(clone);assert.deepEqual(clone,copy(g))
+ assert.equal(g.team[2].p,41)
+})
+test('Stair encounter and free treatment at expiry',()=>{
+ let g=fresh();depart(g);start(g,'stairs');g.team[1].hp=0;g.team[1].until=1
+ g.enemies[0].hp=0;g.enemies[1].hp=2
+ play(g,0,move(24),plumb(55))
+ assert.equal(g.result,'won');assert(g.team[1].out);assert(!g.team[1].dead)
+})
+test('A rehearsed Long Hall formation beats the Rector with four survivors',()=>{
+ let g=fresh();g.chart='Long Hall';depart(g);enter(g,'boss')
+ g.team.forEach((h,i)=>h.p=[32,31,52,51][i]);reveal(g)
+ play(g,3,move(41),shot(45));play(g,2,move(54),stab(45))
+ play(g,0,move(42),line(41));play(g,1,move(32),['Shelter',32])
+ assert.equal(g.enemies[0].seals,2)
+ play(g,0,line(41),move(52));play(g,3,shot(45),move(51))
+ play(g,2,stab(45));play(g,1,['Brace',32])
+ assert.equal(g.enemies[0].seals,1)
+ play(g,3,move(41),shot(45));play(g,2,move(44),stab(45))
+ play(g,0,move(42),line(44));play(g,1,['Vow',41])
+ assert.equal(g.enemies[0].seals,0)
+ play(g,0,line(44),move(52))
+ if(!g.result)play(g,2,move(54),stab(45))
+ if(!g.result)play(g,3,shot(45),move(51))
+ if(!g.result)play(g,1,['Brace',32])
+ assert.equal(g.result,'won');assert.equal(E.living(g).length,4)
+ console.log('Long Hall clear',g.round,g.team.map(h=>h.hp))
+})
+
+import {migrate,prepare,rank,schools,equip,specialize,paths} from './dist/disciplines.js'
+import {aim,shapePath,capture} from './dist/animation.js'
+test('New constructions snapshot the disk, equidistant lattice and strict Voronoi region',()=>{
+ const g=study(),h=g.team[0]
+ const disk=E.region(g,h,'Compass',[62])
+ assert(disk.cells.includes(44));assert(!disk.cells.includes(55))
+ assert.deepEqual(E.region(g,h,'Bisector',[62]).cells,[41,42,43,44,45,46,47,48,49])
+ assert(!legal(g,h,'Bisector').includes(41))
+ const cell=E.region(g,h,'Voronoi',[22])
+ assert(cell.cells.includes(22));assert(!cell.cells.includes(44))
+ play(g,0,['Compass',62],move(21));assert.deepEqual(g.fresh,disk)
+ assert.equal(g.enemies[0].hp,7)
+})
+test('Fulcrum reflects across a lattice pivot, rejects roots and off-board wraps',()=>{
+ let g=study(),p=g.team[1]
+ act(g,1,'Move',[64])
+ assert.deepEqual(legal(g,p,'Fulcrum'),[55])
+ assert(legal(g,p,'Fulcrum',[55]).includes(56))
+ act(g,1,'Fulcrum',[55,56])
+ assert.equal(g.enemies[1].p,57);assert.equal(g.enemies[1].hp,3)
+ assert.equal(E.reflect(48,49),null)
+})
+test('HP is conserved and guard has a remainder',()=>{
+ const g=study()
+ act(g,1,'Balance',[41]);assert.deepEqual(g.team.map(h=>h.hp),[16,19,18,8])
+ assert.equal(g.team[3].guard,2);g.team[3].guard=0
+ g.team[2].out=true;act(g,1,'Partition',[62])
+ assert.equal(E.living(g).reduce((a,t)=>a+t.guard,0),8)
+ assert.equal(g.team[1].guard,3);assert.deepEqual(legal(g,g.team[1],'Partition'),[])
+})
+test('Rotation and determinant distinguish lateral displacement from a charge',()=>{
+ let g=study()
+ play(g,2,['Orbit',44]);assert.equal(g.team[2].p,64)
+ assert.equal(E.orbit(49,48),58)
+ g=study();assert(!legal(g,g.team[2],'Determinant').length)
+ play(g,2,move(56),['Determinant',44]);assert.equal(g.enemies[0].hp,7)
+ g=study();play(g,2,move(45),['Determinant',44]);assert.equal(g.enemies[0].hp,9)
+})
+test('Bank shots include both legs, never hitting the same target twice',()=>{
+ let g=study()
+ let b=E.bank(46,49)
+ assert(b.cells.includes(47)&&b.cells.includes(44));assert.equal(E.bank(46,79),null)
+ g.enemies[1].p=47;play(g,2,['Ricochet',49])
+ assert.deepEqual(g.enemies.map(h=>h.hp),[7,1])
+})
+test('Wound integration removes growth, half-life resolves after attacks, diffusion levels deficits',()=>{
+ let g=study();play(g,3,['Integral',41,44])
+ assert.equal(g.enemies[0].hp,4);assert.equal(g.team[3].b+g.team[3].g,0)
+ g=study();act(g,3,'Diffusion',[41]);assert.equal(g.team[3].hp,9)
+ assert(!legal(g,g.team[3],'Diffusion').length)
+ g=fresh();depart(g);g.team[3].xp=5;prepare(g.team[3]);start(g,'reading')
+ act(g,3,'Half-life',[44])
+ for(let hp of [7,5,4]){resolve(g);assert.equal(g.enemies[0].hp,hp)}
+ assert.equal(g.enemies[0].decay,0);assert.equal(legal(g,g.team[3],'Half-life').length,0)
+})
+test('A version 1 mid-battle save keeps the action order, charts, injury data and marks',()=>{
+ let g=study();g.study=false;g.version=1;g.team[2].done=true;g.chart='Long Hall'
+ for(let h of [...g.team,...g.roster]){delete h.xp;delete h.loadout;h.marks=2}
+ let u=migrate(copy(g));assert.equal(u.team[0].xp,4)
+ assert(u.team[2].done);assert.equal(u.chart,'Long Hall');assert.equal(u.team[3].b,2)
+ assert.deepEqual(copy(migrate(u)),copy(u))
+})
+test('Room bonuses, roster persistence, training selections and both paths for every class',()=>{
+ const g=fresh();depart(g);drill(g)
+ for(const h of g.team){
+  assert.equal(rank(h),1);equip(h,2)
+  assert.deepEqual(h.loadout,schools[h.k].slice(1))
+  specialize(h,0);assert(!h.path)
+ }
+ returnHome(g);depart(g);drill(g);drill(g)
+ for(const h of g.team){
+  assert.equal(rank(h),2)
+  for(let i of [0,1]){specialize(h,i);assert.equal(h.path,paths[h.k][i][0])}
+ }
+ returnHome(g);depart(g);g.seed=0;drill(g);drill(g)
+ assert(g.team.every(h=>h.loadout.length===3&&h.path&&rank(h)===3))
+})
+test('Masteries affect the same simulation as projections',()=>{
+ let g=study()
+ specialize(g.team[3],1);play(g,3,['Integral',41,44]);assert.equal(g.enemies[0].hp,1)
+ specialize(g.team[2],0);play(g,2,['Orbit',44]);assert.equal(g.team[2].guard,3)
+ specialize(g.team[0],1);play(g,0,['Bisector',62]);assert.equal(g.enemies[1].hp,5)
+ specialize(g.team[1],0);g.team[1].p=63
+ specialize(g.team[0],0);g.team[2].guard=0;reveal(g);assert.equal(g.team[2].guard,2);assert.equal(g.team[3].guard,2)
+})
+test('All target previews and recorded frames are finite and independent of saves',()=>{
+ const g=study();g.team[1].p=64;g.team[2].origin=36
+ const seen=new Set()
+ for(let h of g.team)for(let s of h.loadout){
+  for(let p of legal(g,h,s)){
+   let sel=E.two(s)?[p]:[]
+   for(let q of sel.length?legal(g,h,s,sel):[p]){
+    const v=copy(g),frames=capture(v),m=aim(v,v.team[h.k],s,sel,q)
+    assert(!/NaN|undefined|Infinity/.test(m.html),s)
+    act(v,h.k,s,[...sel,q]);assert.equal(frames.length,1);seen.add(s)
+    if(v.fresh)assert(!/NaN|undefined|Infinity/.test(shapePath(v.fresh)))
+    assert.deepEqual(Object.keys(v),Object.keys(g))
+   }
+  }
+ }
+ assert.equal(seen.size,12)
+})
+
+
+test('Guided Compass lesson resolves before the second bite',()=>{
+ let g=study()
+ play(g,2,['Orbit',44]);play(g,0,['Compass',62])
+ play(g,3,['Integral',41,44]);play(g,1,move(63),['Fulcrum',55,54])
+ assert(g.old.cells.includes(53));assert.equal(g.round,3)
+ play(g,0,move(21));play(g,1,['Partition',63]);play(g,2);play(g,3)
+ assert.equal(g.result,'won');assert.deepEqual(g.team.map(t=>t.hp),[16,24,13,2])
+})
+test('Defensive and offensive paths modify guard, healing and exact damage',()=>{
+ let g=study()
+ specialize(g.team[3],0);act(g,3,'Suture',[41]);assert.equal(g.team[3].hp,10)
+ specialize(g.team[0],1);g.team[2].p=48
+ act(g,0,'Triangulate',[62,48]);assert.equal(g.enemies[0].hp,5)
+ specialize(g.team[2],1);act(g,2,'Move',[46]);act(g,2,'Thrust',[44]);assert.equal(g.enemies[0].hp,0)
+ g=study();specialize(g.team[1],1)
+ g.enemies[1].hp=0
+ act(g,1,'Vow',[46]);resolve(g)
+ assert.equal(g.team[1].hp,24);assert.equal(g.team[2].hp,18)
+})
+test('XP never leaks to the reserve or a carried patient',()=>{
+ let g=fresh();depart(g);E.carry(g.team[1]);drill(g)
+ assert.deepEqual(g.team.map(h=>h.xp),[1,0,1,1]);returnHome(g)
+ assert.equal(g.roster[1].xp,0);assert.equal(g.roster[5].xp,0)
+})
+
+function encounter(key,positions,level=1){
+ const g=E.spar(key,level)
+ if(positions)g.team.forEach((h,i)=>h.p=positions[i])
+ reveal(g)
+ return g
+}
+test('Parity swaps exactly, the bell excludes its inner boundary on even rounds',()=>{
+ const g=encounter('tiles'),j=g.enemies[0],a=E.intent(g,j).cells
+ assert(a.includes(11)&&!a.includes(12))
+ g.round++;reveal(g)
+ const b=E.intent(g,j).cells
+ assert.equal(a.length+b.length,63);assert(a.every(p=>!b.includes(p)))
+ const r=encounter('pit'),bell=r.enemies[1]
+ assert(E.intent(r,bell).cells.includes(57))
+ r.round++;reveal(r)
+ assert(!E.intent(r,bell).cells.includes(57))
+ assert(E.intent(r,bell).cells.includes(59))
+ assert(!E.intent(r,bell).cells.includes(69))
+})
+test('The Axle moves its line and cycles through four orientations',()=>{
+ const g=encounter('armillary'),e=g.enemies[0]
+ assert.deepEqual(E.intent(g,e).cells,[74,64,54,44,34,24,14])
+ e.p=46
+ assert(E.intent(g,e).cells.includes(26))
+ for(const p of [57,49,37,76]){
+  g.round++;reveal(g)
+  assert(E.intent(g,e).cells.includes(p))
+ }
+})
+test('Binder chain uses transitive connectivity and a locked anchor',()=>{
+ const g=encounter('pit',[43,41,21,11]),e=g.enemies[0]
+ const before=E.intent(g,e)
+ assert.equal(before.damage,6);assert.deepEqual(before.cells,[43,41,21,11])
+ g.team[1].p=61
+ const after=E.intent(g,e)
+ assert.equal(after.damage,3);assert.deepEqual(after.cells,[43])
+ g.team[0].hp=0
+ assert.deepEqual(E.intent(g,e).cells,[])
+})
+test('Mirror pairs wound through guard, rotate and shift at half HP',()=>{
+ const g=encounter('mirror',[22,62,31,51]),e=g.enemies[0]
+ assert.equal(E.intent(g,e).recoil,8);assert.deepEqual(E.intent(g,e).cells,[])
+ assert(!legal(g,g.team[1],'Fulcrum').includes(45))
+ resolve(g);assert.equal(e.hp,39);assert.equal(e.guard,5)
+ assert.deepEqual(E.intent(g,e).axis,['x',5])
+ assert.equal(E.intent(g,e).cells.length,4)
+ e.hp=20;assert.deepEqual(E.intent(g,e).axis,['x',5])
+ g.round++;reveal(g);assert.deepEqual(E.intent(g,e).axis,['y',3])
+ g.team.slice(1).forEach(h=>h.out=true);g.team[0].p=32
+ assert.equal(E.intent(g,e).recoil,4);assert.deepEqual(E.intent(g,e).cells,[])
+})
+test('The Null Choir uses signed residues, changes coefficients, and punishes zeros in phase II',()=>{
+ const g=encounter('choir'),e=g.enemies[0]
+ assert.equal(E.intent(g,e).damage,4)
+ act(g,0,'Move',[21])
+ assert.equal(E.intent(g,e).recoil,7)
+ const saved=copy(g);resolve(g);resolve(saved)
+ assert.deepEqual(copy(g),copy(saved));assert.equal(e.hp,45)
+ e.hp=25;reveal(g)
+ const i=E.intent(g,e)
+ const pick=value=>E.pts.filter(p=>p!==45&&i.marks[p]===value)
+ const [a,b]=pick('0')
+ g.team.forEach((h,n)=>h.p=[a,b,pick('+1')[0],pick('−1')[0]][n])
+ assert.deepEqual(E.intent(g,e).cells,[a,b])
+ resolve(g);assert.equal(e.hp,18)
+ assert.deepEqual(g.team.map(h=>h.hp),[12,20,18,15])
+})
+test('A natural counter can win either trial without ending the campaign or advancing past the door',()=>{
+ for(const key of ['mirror','choir']){
+  const g=fresh();depart(g);g.stage=4;start(g,key)
+  if(key==='choir')act(g,0,'Move',[21])
+  g.enemies[0].hp=4
+  resolve(g);assert.equal(g.result,'won');assert(g.trialDone)
+  assert.equal(g.papers,2);assert.equal(g.loot,6);assert(!g.plate)
+  assert(E.onward(g));assert.equal(g.page,'map');assert.equal(g.stage,4)
+  returnHome(g);assert.equal(g.page,'hall');assert.equal(g.folios,2)
+  depart(g);assert(!g.trialDone)
+ }
+})
+test('Pilgrim, Scholar and Ordeal use distinct supplies, scaling, attrition and pay',()=>{
+ let save=fresh();delete save.level;assert.equal(migrate(save).level,1)
+ for(const n of [0,1,2]){
+  const g=encounter('mirror',null,n)
+  assert.equal(g.stock,4-n);assert.equal(g.team[0].guard,n===0?2:0)
+  assert.equal(g.enemies[0].guard,n===0?3:5)
+  assert.equal(g.enemies[0].max,n===2?59:47)
+  enter(g,'stairs');assert.equal(g.enemies[0].hp,n===2?13:10)
+  g.round=4;reveal(g)
+  assert.equal(g.team[1].strain,+(n===2));assert.equal(g.enemies[0].guard,+(n===2))
+  g.enemies.forEach(t=>t.hp=0);resolve(g)
+  assert.equal(g.loot,+(n===2))
+ }
+})
+test('Bisector rests for a round. A new room resets the cooldown',()=>{
+ const g=encounter('reading'),h=g.team[0]
+ act(g,0,'Bisector',[62]);assert.equal(g.enemies[0].hp,6)
+ resolve(g);assert.deepEqual(legal(g,h,'Bisector'),[])
+ g.round++;reveal(g);assert(legal(g,h,'Bisector').includes(62))
+ enter(g,'reading');reveal(g);assert(legal(g,h,'Bisector').includes(62))
+})
+test('Ricochet distinguishes the two legs and Determinant caps at five',()=>{
+ const g=encounter('reading'),h=g.team[2]
+ h.p=33;g.enemies[0].p=55;g.enemies[1].p=77
+ const ray=E.bank(33,77)
+ assert(ray.cells.includes(55)&&!ray.reflected.includes(55))
+ act(g,2,'Ricochet',[77]);assert.equal(g.enemies[0].hp,9)
+ h.origin=31
+ assert.equal(E.damage(g,h,'Determinant',{p:63}),5)
+})
+test('All visitor patterns stay on board, survive saves and forecast deterministically',()=>{
+ for(const key of ['tiles','pit','armillary','mirror','choir'])for(const level of [0,1,2]){
+  const g=encounter(key,null,level)
+  for(const round of [1,2,3,4,5,6]){
+   const v=copy(g);v.round=round;reveal(v)
+   for(const e of v.enemies){
+    const i=E.intent(v,e)
+    assert(i.cells.every(p=>E.pts.includes(p)))
+    assert(!/undefined|NaN/.test(i.text))
+   }
+   const backup=migrate(copy(v))
+   const frames=capture(v);resolve(v);resolve(backup)
+   assert(frames.length);assert.deepEqual(copy(v),copy(backup))
+  }
+ }
+})
