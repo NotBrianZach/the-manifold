@@ -743,6 +743,56 @@ test('Breaks persist beyond a return and can suppress a trait',()=>{
  h.hp=2;F.spirit(h,1,false);assert.equal(h.guard,0)
  E.absolve(g,h);F.spirit(h,1,false);assert.equal(h.guard,2)
 })
+test('A closed rank turns a break into a virtue, and an open one does not',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ // Elian at 22 has Ysra at 42 and Maud at 31 inside 2; Ivo at 62 has only Ysra.
+ assert.equal(E.tempered(g,g.team[0]),'Focused')
+ assert.equal(E.tempered(g,g.team[1]),null)
+ E.stricken(g,g.team[1],6)
+ E.respond(g,'Stalwart')
+ assert.equal(g.team[1].response,undefined,'an unearned virtue is refused')
+ assert.deepEqual(g.prompts,[g.team[1].id],'and the break is still owed a choice')
+ E.respond(g,'Detachment')
+ assert.equal(g.team[1].affliction,'Despair')
+})
+test('The moment decides which virtue, in order of urgency',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const h=g.team[0]
+ assert.equal(E.tempered(g,h),'Focused')
+ h.hp=Math.floor(h.max/2)
+ assert.equal(E.tempered(g,h),'Stalwart','own wounds outrank a clean break')
+ g.team[1].hp=0
+ assert.equal(E.tempered(g,h),'Courageous','a companion down outranks both')
+})
+test('Each virtue pays out, and none of them is a cure',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const h=g.team[0]
+ E.stricken(g,h,6);E.respond(g,E.tempered(g,h))
+ assert.equal(h.response,'Focused')
+ assert.equal(h.affliction,undefined,'taking hold leaves no affliction')
+ // Focused is a rallying effect: the guard lands on the companions, not on the
+ // scholar who held. Ysra and Maud are the two inside 2.
+ const before=g.team.map(t=>t.guard)
+ reveal(g)
+ assert(g.team[2].guard>before[2]&&g.team[3].guard>before[3])
+ h.response='Courageous'
+ assert.equal(E.steps(g,h).length,12,'three steps, as Detachment gets')
+ h.response='Stalwart'
+ const rallied=copy(g);reveal(rallied)
+ assert(rallied.team[0].guard>=2)
+ assert.equal(F.brace(h,3),4,'brace gives one more')
+ h.affliction='Tremor'
+ assert.equal(F.brace(h,3),2,'an affliction carried in still subtracts')
+})
+test('A virtue ends with the expedition and leaves nothing behind',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const h=g.team[0]
+ E.stricken(g,h,6);E.respond(g,E.tempered(g,h))
+ returnHome(g)
+ const home=g.roster.find(t=>t.id===h.id)
+ assert.equal(home.response,null)
+ assert.equal(home.affliction,undefined,'no Chapel bill for holding')
+})
 test('Cathedral checkpoints preserve graves, successor identity and surviving scars',()=>{
  const g=C.begin(1);F.join(g,F.company());C.enter(g,'porch')
  g.team[0].hp=1

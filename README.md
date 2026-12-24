@@ -47,6 +47,14 @@ At zero HP a scholar falls. Move a companion next to them and use **Carry** befo
 
 A rescue, a broken bond or a break at six strain can leave an affliction. A scholar can have one at a time. A Chapel cure costs 3 silver and also clears strain. Reserves recover HP while resting, but keep their affliction until treated.
 
+## Closing ranks
+
+A break is not always a ruin. When strain reaches six, the game looks at where everyone is standing. With two standing companions within 2, the scholar can **take hold** instead, and no affliction follows.
+
+Which virtue arrives is decided by the moment, never by a roll. A companion already down makes it **Courageous** — three steps instead of two, and healing from others arrives whole. Otherwise, being at half health or below makes it **Stalwart** — 2 extra guard at reveal, and Brace gives 1 more. A clean break makes it **Focused**, which grants 1 guard at reveal to every companion within 2.
+
+A virtue lasts the expedition and costs nothing, but it is not a cure. An affliction carried in from an earlier week still bites, and still costs 3 silver at the Chapel. The scholar who breaks alone chooses between Detachment and Fixation exactly as before.
+
 For a new Cathedral or Library run, turn on **Mortal company** before starting to make deaths permanent within that chapter. There is no rescue round in this mode. Choose one of two successors for each empty chair. Damage on three occasions leaves a lasting affliction. Retrying preserves wounds, deaths and new appointments. Existing saves keep their original rules.
 
 ## Reading the engravings
@@ -96,7 +104,7 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 | `game/encounters.js` | Enemy patterns, boss phases, and difficulty |
 | `game/disciplines.js` | Training, mastery paths, and save migration |
 | `game/main.js` | Board, menus, input, audio, and local saves |
-| `game/faculty.js` | Traits, afflictions, applicants and mortal companies |
+| `game/faculty.js` | Traits, afflictions, virtues, applicants and mortal companies |
 | `game/illuminations.js` | Command seals and projected geometry effects |
 | `game/combat.css` | Battle frames, recruitment and spell animations |
 | `game/animation.js` | Target previews and combat animations |
