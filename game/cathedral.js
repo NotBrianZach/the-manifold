@@ -1,3 +1,4 @@
+import * as F from './faculty.js'
 import * as V from './space.js'
 import {roles,max,copy,guard} from './engine.js'
 export const space=V.lattice([5,5,3]), cells=[...space.points()]
@@ -44,7 +45,7 @@ export function suggestion(g,h){
   .sort((a,b)=>distance(a)-distance(b))[0]
 }
 export function begin(level=1,party){
- const team=roles.map((role,k)=>({k,role,name:party?.[k]?.name||['Elian','Ivo','Ysra','Maud'][k],max:max[k],hp:max[k],strain:0,guard:0}))
+ const team=roles.map((role,k)=>({k,role,likeness:party?.[k]?.likeness??null,name:party?.[k]?.name||['Elian','Ivo','Ysra','Maud'][k],max:max[k],hp:max[k],strain:0,guard:0}))
  return {version:1,level,team,page:'map',stage:0,clears:[],rounds:0,salves:2,boon:'',log:[]}
 }
 function log(g,s){g.log.unshift(s);g.log=g.log.slice(0,40)}
@@ -61,8 +62,16 @@ export function enter(g,id){
  })
  reveal(g)
 }
+export function doorway(g){
+ const start=copy(g.checkpoint)
+ if(g.band){
+  if(F.vacancy(g.band)>=0)throw Error('Appoint a successor first')
+  F.join(start,g.band)
+ }
+ return start
+}
 export function retry(g){
- let start=copy(g.checkpoint)
+ let start=doorway(g)
  enter(start,g.id);return start
 }
 export function solid(g){
@@ -99,6 +108,7 @@ function fixed(g,e){
 function reveal(g){
  for(const h of alive(g)){
   h.walked=false;h.acted=false;h.done=false;h.guard=(g.level===0?2:0)+(g.boon==='iron'?1:0)
+  if(g.band)F.spirit(h,g.round,g.team.some(t=>!t.hp))
   h.shaken=h.strain>=6
   if(h.shaken){h.strain=0;h.guard=0;log(g,h.name+' breaks. Only one step this round.')}
  }
@@ -107,7 +117,7 @@ function reveal(g){
   e.intent={tiles,dmg:dmg+Number(g.level===2&&g.round>=4),label}
  }
 }
-export const skills=(g,h)=>[...kits[h.k].filter((_,i)=>i<2||g.stage>0),['Brace','Protect yourself with 4 guard.','self']]
+export const skills=(g,h)=>[...kits[h.k].filter((_,i)=>i<2||g.stage>0),['Brace','Protect yourself with '+F.brace(h,4)+' guard.','self']]
 const mirror=p=>[p[0],p[1],4-p[2]]
 export function targets(g,h,s){
  if(!h||h.done||h.acted||!h.hp)return []
@@ -134,7 +144,7 @@ function strike(g,e,n){
 }
 function wound(g,h,n){
  const block=Math.min(n,h.guard);h.guard-=block;n-=block
- if(n){h.hp=Math.max(0,h.hp-n);h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
+ if(n){h.hp=Math.max(0,h.hp-n);F.hurt(g,h);if(!h.hp)F.bury(g,h,chambers[g.id][0]);h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
 }
 export function surround(g){
  const boss=foes(g).find(e=>e.type===5)
@@ -157,7 +167,7 @@ export function cast(g,k,s,p){
  const e=at(g,p)
  log(g,h.name+' · '+s)
  switch(s){
- case 'Brace':guard(h,4);break
+ case 'Brace':guard(h,F.brace(h,4));break
  case 'Shelter':alive(g).filter(t=>sq(h.p,t.p)<=4).forEach(t=>guard(t,4));break
  case 'Diffusion':g.heals--;alive(g).filter(t=>sq(h.p,t.p)<=4).forEach(t=>t.hp=Math.min(t.max,t.hp+3));break
  case 'Section':case 'Tetrahedron':{
@@ -181,7 +191,7 @@ function settle(g){
  if(!foes(g).length){
   g.clears.push(g.id)
   g.fallen=g.team.filter(h=>!h.hp).map(h=>h.name)
-  g.team.forEach(h=>{h.hp=Math.max(1,h.hp);h.strain=Math.max(0,h.strain-1)})
+  g.team.forEach(h=>{h.hp=Math.max(g.band?0:1,h.hp);h.strain=Math.max(0,h.strain-1)})
   delete g.checkpoint
   g.page=g.id==='vault'?'won':'clear'
   return

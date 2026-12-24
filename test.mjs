@@ -698,3 +698,103 @@ test('Chronicle still works during a session without local storage',()=>{
  assert.equal(j.count,2)
  assert.match(j.read(()=>'',1),/slate/)
 })
+
+import * as F from './game/faculty.js'
+import {flourish,sigil} from './game/illuminations.js'
+test('The coach refreshes with a hire, protects active chairs and respects capacity',()=>{
+ const g=fresh(),offers=E.applicants(g)
+ assert.deepEqual(offers,E.applicants(copy(g)))
+ assert.equal(new Set(offers.map(h=>h.likeness)).size,8)
+ assert(E.hire(g,3))
+ const h=E.party(g)[1]
+ assert.equal(h.name,offers[3].name)
+ assert.equal(h.trait,offers[3].trait)
+ assert.equal(g.silver,4)
+ assert(!E.retire(g,h.id))
+ assert(E.retire(g,1))
+ assert(E.hire(g,0)&&E.hire(g,6))
+ assert(!E.hire(g,0))
+ g.silver=10;assert(E.hire(g,1)&&E.hire(g,3))
+ assert.equal(g.roster.length,12)
+ assert(!E.hire(g,3))
+ assert.equal(new Set(g.roster.map(h=>h.name)).size,12)
+})
+test('A carried scholar survives a wipe, takes a scar and can seek a cure',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const [h,...others]=g.team
+ E.carry(h);h.rescued=true
+ for(const t of others)t.hp=t.b=1
+ resolve(g);assert.equal(g.result,'lost')
+ assert.equal(g.grave.length,3)
+ assert(!g.grave.some(t=>t.id===h.id))
+ returnHome(g)
+ const survivor=g.roster.find(t=>t.id===h.id)
+ assert.equal(survivor.affliction,'Tremor')
+ assert.equal(F.brace(survivor,3),1)
+ assert(E.absolve(g,survivor));assert.equal(g.silver,3)
+ assert(!E.absolve(g,survivor))
+ assert.equal(F.brace(survivor,3),3)
+})
+test('Breaks persist beyond a return and can suppress a trait',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ E.stricken(g,g.team[0],6);E.respond(g,'Detachment')
+ returnHome(g)
+ const h=g.roster[0];assert.equal(h.affliction,'Despair')
+ h.hp=2;F.spirit(h,1,false);assert.equal(h.guard,0)
+ E.absolve(g,h);F.spirit(h,1,false);assert.equal(h.guard,2)
+})
+test('Cathedral checkpoints preserve graves, successor identity and surviving scars',()=>{
+ const g=C.begin(1);F.join(g,F.company());C.enter(g,'porch')
+ g.team[0].hp=1
+ for(let i=0;i<3;i++)F.hurt(g,g.team[1])
+ const preview=C.forecast(g);assert.equal(preview.band.graves.length,1)
+ assert.equal(g.band.graves.length,0)
+ C.commit(g,null);assert.equal(F.vacancy(g.band),0)
+ assert.throws(()=>C.retry(g))
+ assert(F.replace(g.band,1))
+ const replay=C.retry(JSON.parse(JSON.stringify(g)))
+ assert.notEqual(replay.team[0].name,g.team[0].name)
+ assert.equal(replay.band.graves[0].name,g.team[0].name)
+ assert.equal(replay.team[1].affliction,'Tremor')
+ assert.equal(replay.team[0].hp,replay.team[0].max)
+})
+test('Library mortality persists across leaves and cannot revive someone at the seal',()=>{
+ const g=L.begin(0);F.join(g,F.company());g.team[0].hp=1
+ L.commit(g,0);assert.equal(g.state,'lost')
+ assert.equal(F.vacancy(g.band),0)
+ F.replace(g.band,0)
+ const end=L.begin(9);F.join(end,g.band)
+ assert.equal(end.team[0].name,g.band.crew[0].name)
+ end.team[1].hp=0;F.bury(end,end.team[1],'Author');end.shift=true
+ L.commit(end,0);assert.equal(end.state,'lost')
+ assert.equal(end.team.length,4);assert.equal(end.band.graves.length,2)
+})
+test('Command engravings are distinct and the projected solids contain all edges',()=>{
+ const names=[...new Set([...E.constructs,...C.kits.flat().map(t=>t[0]),'Quarter turn','Transversal','Extrude','Half-life','Shadow wall','Confluence','Integral','Ricochet'])]
+ const icons=names.map(sigil)
+ assert(icons.every(Boolean));assert.equal(new Set(icons).size,names.length)
+ const vertices=[[0,0],[30,10],[10,4],[0,5]]
+ for(const s of names)assert.doesNotMatch(flourish(s,[0,0],vertices,vertices),/undefined|NaN/)
+ assert.equal(flourish('Tetrahedron',[0,0],vertices).match(/class="trace"/g).length,6)
+ assert.equal(flourish('Seal',[0,0],[...vertices,[20,10]]).match(/class="trace"/g).length,10)
+})
+
+test('The last bell can be reconsidered, then a Library recruit persists across reload',()=>{
+ let record
+ const noop=()=>{},app={addEventListener:noop},env={document:{body:{}},scrollTo:noop,localStorage:{getItem:()=>record,setItem:(key,value)=>{record=value}}}
+ const open=()=>atlas({app,btn:(id,text)=>text,portrait:h=>h.name,tone:noop,flash:assert.fail},env)
+ const ui=open();ui.open();ui.click('oath');ui.click('new')
+ for(let i=0;i<6;i++)ui.click('commit')
+ assert.match(app.innerHTML,/Elian will die permanently/)
+ assert.equal(JSON.parse(record).g.team[0].hp,2)
+ ui.click('back');ui.click('commit');ui.click('accept')
+ assert.match(app.innerHTML,/vacant chair/)
+ ui.click('successor','1')
+ const recruit=JSON.parse(record).g.band.crew[0]
+ const again=open();again.open();again.click('resume');again.click('start','0')
+ const g=JSON.parse(record).g
+ assert.notEqual(recruit.name,'Elian')
+ assert.equal(g.team[0].name,recruit.name)
+ assert.equal(g.band.graves.length,1)
+ assert.equal(g.team[0].hp,16)
+})

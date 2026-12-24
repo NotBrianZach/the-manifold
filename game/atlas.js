@@ -1,17 +1,19 @@
+import {sigil,illuminateRooms} from './illuminations.js'
+import * as F from './faculty.js'
 import {chapterMark,tale,endings} from './chronicle.js'
 import * as L from './library.js'
 import {same,key} from './space.js'
 import {roles} from './engine.js'
-const {worlds,floors,names,rooms,roomList,live,pads}=L
+const {worlds,floors,rooms,roomList,live,pads}=L
 const storeKey='manifold.library.1'
 const where=p=>worlds[p[3]]+' · '+floors[p[2]]+' ('+p.slice(0,2).join(', ')+')'
 const at=(g,p)=>live(g).find(t=>same(t.p,p))
 const tag=(g,j)=>g.seal?'Seal':g.i===9&&!g.broken?['Hand','Eye','Heart'][j]:rooms[g.i][1]
 const face=(i,cl='')=>`<span class="aFace ${cl}" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></span>`
 const art=[0,1,0,2,3,4,5,6,7,8]
-const glyph=['✒','♜','✒','∿','♬','✥','`','✣','◇','♛']
+const glyph=['✒','♜','✒','∿','♬','✥','⟳','✣','◇','♛']
 export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
- let showMove=false,g,save,k=0,draft=[],yaw=0,z=2,stack=false,hints=true,level=0,highest=0,screen='intro',back,warning=''
+ let fatal='',names=L.names,mortal=false,showMove=false,g,save,k=0,draft=[],yaw=0,z=2,stack=false,hints=true,level=0,highest=0,screen='intro',back,warning=''
  const b=(id,label,cl='',off=false,title='')=>btn('folio:'+id,label,cl,off,title)
  try{
   const record=JSON.parse(env.localStorage.getItem(storeKey))
@@ -25,8 +27,11 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   showMove=false;draft=[];k=L.free(g)[0]?.k??0;z=g.team[k].p[2]
   screen=g.state
  }
- function start(i){
-  g=L.begin(i,level);yaw=0;stack=i===6||i===8;reset();persist();draw(true)
+ function start(i,band=save?.band){
+  if(F.vacancy(band)>=0){
+   g=structuredClone(save);g.state='lost';reset();persist();return draw(true)
+  }
+  g=L.begin(i,level);F.join(g,band);yaw=0;stack=i===6||i===8;reset();persist();draw(true)
  }
  const heading=()=>`<div class="aHead"><span class="kicker">III &nbsp; ◆ &nbsp; The Unwritten Library</span><div>${screen==='play'?b('hints',hints?'Hints on':'Hints off','mini')+b('notes','Field notes','mini')+b('retry','Retry','mini'):''}${screen!=='intro'?b('home','Library','mini'):''}${b('exit','Title','mini')}</div></div>${warning}`
  function intro(){
@@ -36,7 +41,7 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    ${save?b('resume',save.state==='clear'&&save.i===9?'Read the ending':'Continue · '+rooms[save.i][0],'gold big'):''}
    <div class="aModes">${['Pilgrim','Scholar','Ordeal'].map((s,j)=>b('level:'+j,s,level===j?'active':'')).join('')}</div>
    <small>${['Recommended for a first visit. Follow the white rings.','Stronger attacks and longer fights.','The Library strikes hardest.'][level]} Each room restores your party. Earlier chapters keep their own saves.</small>
-   <div class="aModes">${b('new',save?'Start over':'Enter the Library',save?'':'gold')+(highest?b('index','Revisit a leaf'):'')}</div>
+   ${F.oath(b,mortal)}<div class="aModes">${b('new',save?'Start over':'Enter the Library',save?'':'gold')+(highest?b('index','Revisit a leaf'):'')}</div>
   </section>`
  }
  function index(){
@@ -90,14 +95,14 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    if(h.walked)return 'You can still use a technique. Choose one to preview it.'
    return L.loss(v,h)?'How can you leave the stripes? Try a move, then check the forecast.':'You are safe here. Choose a technique or try another angle.'
   }
-  if(v.i===6&&s==='Commit'&&!v.team[2].done&&v.team[2].hp&&g.parts[0][2]!==v.parts[0][2])return 'All three coils line up across the rooms. Commit to give Ysra the next turn.'
+  if(v.i===6&&s==='Commit'&&!v.team[2].done&&v.team[2].hp&&g.parts[0][2]!==v.parts[0][2])return 'All three coils line up across the rooms. Commit to give '+names[2]+' the next turn.'
   if(s==='Commit')return 'Check the HP forecast. Commit ends this scholar’s turn. Undo is free.'
-  if(v.i===0&&h.p[3]===2)return h.walked?'Still in red. Undo the walk and cross to the blue room.':'Select Cross to Unwritten or the white ring. Watch Elian’s predicted loss drop to zero.'
-  if(v.i===0)return 'The red room will be hit. Elian is safe here. Try Ray to preview 3 damage.'
+  if(v.i===0&&h.p[3]===2)return h.walked?'Still in red. Undo the walk and cross to the blue room.':'Select Cross to Unwritten or the white ring. Watch '+names[0]+'’s predicted loss drop to zero.'
+  if(v.i===0)return 'The red room will be hit. '+names[0]+' is safe here. Try Ray to preview 3 damage.'
   if(v.i===1&&h.p[3]===2)return 'The Knight blocks attacks from Written. Cross to blue and strike through the veil.'
   if(v.i===2&&L.loss(v,h))return 'Changing rooms leaves you on the red column. Step sideways instead.'
   if(s==='Quarter turn'&&v.i===6)return 'Turn the three coils into a line across rooms. Preview all three destinations, then commit.'
-  if(v.i===6&&g.parts[0][2]!==v.parts[0][2])return 'Now there’s one coil in each room. '+(L.loss(v,h)?'Step clear of the stripes before committing.':'After you commit, Ysra can hit all three with Transversal.')
+  if(v.i===6&&g.parts[0][2]!==v.parts[0][2])return 'Now there’s one coil in each room. '+(L.loss(v,h)?'Step clear of the stripes before committing.':'After you commit, '+names[2]+' can hit all three with Transversal.')
   if(Array.isArray(s))return 'Try '+where(s)+'. '+(L.loss(v,h)?'Leave the stripes before the attack.':'Move within reach.')
   return 'Try '+s+'. '+(s==='Transversal'||s==='Extrude'?'Matching squares let you strike several parts at once.':'Preview the outcome before committing.')
  }
@@ -110,13 +115,13 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   const crossing=cross(v,h)
   const guideStep=step&&!crossing.some(p=>same(p,step))
   const moveButton=(p,label)=>b('tile:'+key(p),label,step&&same(step,p)?'prompt':'')
-  const turns=v.team.map(t=>b('pick:'+t.k,`${t.k===4?face(7,'witness'):portrait(t)}<span>${names[t.k]} · ${t.hp} HP<small>${!t.hp?'Fallen':t.k===4?'Fifth corner':t.done?'Acted':roles[t.k]} ${L.loss(v,t)?' · −'+L.loss(v,t):''}</small></span>`,t.k===k?'active':'',t.done||!t.hp||!!draft.length)).join('')
+  const turns=v.team.map(t=>b('pick:'+t.k,`${t.k===4?face(7,'witness'):portrait(t)}<span>${names[t.k]} · ${t.hp} HP<small>${!t.hp?'Fallen':t.k===4?'Fifth corner':t.done?'Acted':roles[t.k]} ${L.loss(v,t)?' · −'+L.loss(v,t):''}</small>${F.background(t)}</span>`,t.k===k?'active':'',t.done||!t.hp||!!draft.length)).join('')
   const controls=v.i>=5?`<div class="aFloors">${[1,2,3].map(f=>b('floor:'+f,floors[f]+(v.parts.some(p=>p[2]===f)?' ◆':'')+(live(v).some(t=>t.p[2]===f)?' ●':''),'mini '+(!stack&&z===f?'active':''))).join('')}${b('stack','All floors','mini '+(stack?'active':''))}${b('rotate','↻','mini',false,'Rotate all rooms')}</div>`:''
   const before=g.hp-v.hp
   const section=L.writing(v)?['Hand · +3 damage','Eye · turns parts','Heart · heals 5'].map((name,j)=>`<div class="${v.muted.includes(j)?'silenced':''}">${name}${v.muted.includes(j)?' ✓':''}</div>`).join(''):''
-  const forecast=losses.map(t=>names[t.k]+' −'+L.loss(v,t)+' HP').join(' · ')||'Everyone safe'
+  const forecast=losses.map(t=>names[t.k]+(v.band&&t.k!==4&&L.loss(v,t)>=t.hp?' · dies':' −'+L.loss(v,t)+' HP')).join(' · ')||'Everyone safe'
   const text=v.seal?'The Witness holds W in Unwritten. Move toward the gold letters in Erased on Crypt and Crown. Any formation that surrounds the seal wins.':v.broken?'The shield is gone. Hit the exposed Author and dodge the marked room.':v.i===9?'Hit a part to silence it this round. At half health, the Author moves the scholars and revives fallen allies for the binding.':rule
-  return `<main class="aFight"><div class="aBar"><div><div class="kicker">Leaf ${v.i+1} / 10 · Round ${v.round}</div><h2>${title}</h2></div><div class="aParty">${turns}</div></div>
+  return `<main class="aFight"><div class="aBar"><div>${chapterMark(2)}<div class="kicker">${v.band?'☠ Mortal · ':''}Leaf ${v.i+1} / 10 · Round ${v.round}</div><h2>${title}</h2></div><div class="aParty">${turns}</div></div>
    <div class="aBrief"><strong>${v.seal?'The fifth vertex':rooms[v.i][3]}</strong> ${text}</div>
    <div class="aLayout"><section class="aTable">
     ${controls}${boards(v,h,s,hit)}
@@ -139,19 +144,20 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    </aside>
    <section class="aKeys"><div class="compactRisk">${forecast}</div><div class="aHint" aria-live="polite"><strong>${names[k]}</strong> · ${advice(v,h,s)}</div>
    <div class="aButtons">${!coach&&hints&&v.state==='play'&&!v.shift?b('more','Show a move','mini'):''}${crossing.map(p=>moveButton(p,'Cross to '+worlds[p[3]])).join('')}${guideStep?moveButton(step,'Step to '+where(step)):''}
-    ${skills.map(a=>b('skill:'+encodeURIComponent(a.name),`<span>${a.name}<small>${a.desc}</small></span>`,s===a.name?'prompt':'',a.desc.includes('blocked'))).join('')}
+    ${skills.map(a=>b('skill:'+encodeURIComponent(a.name),`<span>${sigil(a.name)}${a.name}<small>${a.desc}</small></span>`,s===a.name?'prompt':'',a.desc.includes('blocked'))).join('')}
     ${b('undo','Undo','',!draft.length)}${b('commit',draft.length?'Commit':'Pass',s==='Commit'?'gold prompt':'gold')}
    </div></section></div></main>`
  }
 
 
  function draw(top=false){
+  names=L.names.map((s,i)=>g?.team[i]?.name||s)
   env.document.body.className='archive '+(screen==='intro'?'front':'')
   let html
   if(screen==='intro')html=intro()
   if(screen==='index')html=index()
   if(screen==='play')html=fight()
-  if(screen==='notes')html=`<section class="aPanel"><h2>Reading the Library</h2>
+  if(screen==='notes')html=`<section class="aPanel"><h2>Reading the Library</h2>${F.register(g.band)}
    <p>Each board shows the same floor in a different room. Hover or focus a tile to trace its twins. A hollow letter shows where your scholar would arrive by crossing. Solid letters are actual bodies.</p>
    <p>Take one walk and one technique in either order. A walk covers two steps after the first lesson. A step changes exactly one of column, row, floor or room. Crossing spends your walk. Later, use the floor tabs to climb or view all floors together. ◆ marks a foe and ● marks a scholar on that floor.</p>
    <p>Choose a technique to preview it directly. Gold outlines mark the affected parts. Damage to any part drains the same life. Undo removes the last choice. After every scholar has committed, striped tiles deal the listed damage. Guard expires at round end.</p>
@@ -160,7 +166,8 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    <h3>${rooms[g.i][3]}</h3><p>${rooms[g.i][4]}</p>
    ${g.i>=6?'<p>A quarter turn about the center sends the Crypt into Erased and the Crown into Unwritten. It swaps height for room and reverses one direction. A blocked destination prevents the turn.</p>':''}
    ${g.i>=8?'<p>A pentachoron is the four-dimensional cousin of a tetrahedron. The seal must lie strictly inside. The gold letters give one solution. Other formations count too.</p>':''}${b('back','Return to battle','gold')}</section>`
-  if(screen==='confirm')html=`<section class="aPanel"><h2>Restart this encounter?</h2><p>Committed turns on this leaf will be lost. Your unlocked leaves stay available.</p>${b('back','Cancel')} ${b('start:'+g.i,'Restart','gold')}</section>`
+  if(screen==='fatal')html=`<section class="aPanel"><h2>The last bell</h2><p class="red">${fatal} will die permanently.</p>${b('back','Reconsider','gold')} ${b('accept','Accept loss')}</section>`
+  if(screen==='confirm')html=`<section class="aPanel"><h2>Restart this encounter?</h2><p>Committed turns on this leaf will be lost. Your unlocked leaves stay available. ${g.band?'Mortal deaths and wounds remain.':''}</p>${b('back','Cancel')} ${b('start:'+g.i,'Restart','gold')}</section>`
   if(screen==='replace')html=`<section class="aPanel"><h2>Start again at the first leaf?</h2><p>This replaces the active Library encounter. Unlocked leaves stay available.</p>${b('home','Cancel')} ${b('start:0','Begin','gold')}</section>`
   if(screen==='clear'||screen==='lost'){
    const won=screen==='clear',end=g.i===9
@@ -172,6 +179,10 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
     ${won&&!end?b('start:'+(g.i+1),'Next · '+rooms[g.i+1][0],'gold'):''}
     ${b('start:'+g.i,won?'Replay this leaf':'Retry encounter')} ${b('index','Contents')}</section>`
   }
+  if(screen==='clear'||screen==='lost'){
+   if(F.vacancy(g.band)>=0)html='<section class="aPanel">'+F.roll(g.band,b,portrait,roles)+'</section>'
+   html+=F.register(g.band)
+  }
   app.innerHTML=heading()+html
   if(top)env.scrollTo(0,0)
  }
@@ -182,15 +193,19 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   if(id==='exit')return exit()
   if(id==='home')return open()
   if(id==='level'){level=n;return draw()}
-  if(id==='new'&&!save)return start(0)
+  if(id==='oath'){mortal=!mortal;return draw()}
+  if(id==='successor'){if(F.replace(g.band,n)){persist();draw()}return}
+  if(id==='new'&&!save||id==='start'&&screen==='replace')return start(0,mortal?F.company():null)
   if(id==='start')return start(n)
   if(id==='resume'){g=structuredClone(save);level=g.level;stack=g.i===6||g.seal;reset();return draw(true)}
   if(['notes','retry','new','index'].includes(id)){
    back=screen;screen=({retry:'confirm',new:'replace'})[id]||id;return draw(true)
   }
   if(id==='back'){screen=back;return draw(true)}
+  const accepted=screen==='fatal'&&id==='accept'
+  if(accepted){screen='play';id='commit'}
   if(screen!=='play')return
-  const v=L.plan(g,k,draft),h=v.team[k]
+  const v=L.plan(g,k,draft),h=v.team[k],count=draft.length
   if(id==='more')showMove=true
   if(id==='hints'){hints=!hints;persist()}
   if(id==='rotate')yaw=(yaw+1)%4
@@ -214,6 +229,13 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    if(s==='Quarter turn')stack=true
   }
   if(id==='commit'){
+   if(!accepted&&v.band&&v.state==='play'){
+    const test=structuredClone(v);L.commit(test,k)
+    const dead=test.band.graves.slice(0,test.band.graves.length-v.band.graves.length)
+    if(dead.length){
+     fatal=dead.map(h=>h.name).join(', ');back='play';screen='fatal';return draw(true)
+    }
+   }
    const rotated=draft.includes('Quarter turn')
    g=v
    if(g.state==='play')L.commit(g,k)
@@ -224,6 +246,10 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
    persist();return draw(screen!=='play')
   }
   draw()
+  if(draft.length>count){
+   const step=draft.at(-1)
+   illuminateRooms(v,L.plan(g,k,draft),k,step,L.actions(v,h).find(t=>t.name===step)?.indices||[])
+  }
  }
  function highlight(e){
   const link=e.target.closest('[data-link]')?.dataset.link

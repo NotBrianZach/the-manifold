@@ -1,5 +1,6 @@
 import {lattice,turn,simplex,reduce,sub,same,sq} from './space.js'
 export const worlds=['','Erased','Written','Unwritten'],floors=['','Crypt','Nave','Crown']
+import * as F from './faculty.js'
 export const names=['Elian','Ivo','Ysra','Maud','Witness']
 export const rooms=[
  ['The Divided Hall','The Indexer','Cross to the blue room. Your row, column and floor stay exactly the same.','A new direction','The next tile can be in another room.'],
@@ -86,9 +87,10 @@ function reveal(g){
  g.hit=(g.i<3?4:6)+g.level
  if(g.i===9&&!g.seal&&!g.broken)g.muted=[]
  g.warning=g.seal?'The whole Written room':[
- 'All of Written','Middle row in Written','Column '+g.mark[0]+' in both rooms',worlds[g.parts[0][3]]+' room','Row '+g.mark[1]+' across all rooms','Ignores '+['column','row','floor','room'][g.axis]+' through '+names[a[(g.round-1)%a.length].k],floors[g.mark[2]]+' in '+worlds[g.mark[3]],floors[g.mark[2]]+' across all rooms','',g.broken?worlds[g.mark[3]]+' room':'Cross through column '+g.mark[0]+' and row '+g.mark[1]
+ 'All of Written','Middle row in Written','Column '+g.mark[0]+' in both rooms',worlds[g.parts[0][3]]+' room','Row '+g.mark[1]+' across all rooms','Ignores '+['column','row','floor','room'][g.axis]+' through '+(a[(g.round-1)%a.length].name||names[a[(g.round-1)%a.length].k]),floors[g.mark[2]]+' in '+worlds[g.mark[3]],floors[g.mark[2]]+' across all rooms','',g.broken?worlds[g.mark[3]]+' room':'Cross through column '+g.mark[0]+' and row '+g.mark[1]
  ][g.i]
  for(const h of a)Object.assign(h,{done:h.k===4,walked:false,acted:false,guard:0})
+ if(g.band)for(const h of a)F.spirit(h,g.round,g.team.some(t=>!t.hp))
 }
 export const writing=g=>g.i===9&&!g.seal&&!g.broken&&!g.shift
 export const threat=g=>g.hit+(writing(g)&&!g.muted.includes(0)?3:0)
@@ -124,7 +126,7 @@ export function actions(g,h){
  if(h.k===3&&g.i>=4)add('Confluence','Heal 3 around this square in every room')
  if(h.k===1)add('Shelter','4 guard within 2')
  if(h.k===3)add('Mend','Heal weakest ally by 4')
- add('Brace','Block 6 this round')
+ add('Brace','Block '+F.brace(h,6)+' this round')
  return list
 }
 export function cast(g,k,name){
@@ -133,7 +135,7 @@ export function cast(g,k,name){
  h.acted=true
  if(name==='Quarter turn')g.parts=rotated(g)
  if(name==='Shelter')for(const t of live(g))if(sq(t.p,h.p)<=4)t.guard+=4
- if(name==='Brace')h.guard+=6
+ if(name==='Brace')h.guard+=F.brace(h,6)
  if(name==='Shadow wall')for(const t of live(g))if(t.p[1]===h.p[1])t.guard+=6
  if(name==='Confluence')for(const t of live(g))if(sq(t.p.slice(0,3),h.p.slice(0,3))<=2)t.hp=Math.min(t.max,t.hp+3)
  if(name==='Mend'){
@@ -150,27 +152,30 @@ export function cast(g,k,name){
   }
   a.damage=oldHP-g.hp
  }
- g.log.unshift(names[k]+' · '+name+(a.damage?' −'+a.damage:''))
+ g.log.unshift((h.name||names[k])+' · '+name+(a.damage?' −'+a.damage:''))
  check(g)
 }
 export function commit(g,k){
  if(g.state!=='play'||g.team[k].done||!g.team[k].hp)throw Error('Turn spent')
  const h=g.team[k];h.done=true
+ if(g.shift&&F.vacancy(g.band)>=0){g.state='lost';return}
  if(g.shift){
   delete g.shift;bind(g);g.round++;reveal(g);return
  }
  if(free(g).length)return
  for(const t of live(g)){
   const n=loss(g,t)
-  if(n)g.log.unshift(names[t.k]+' loses '+n+' HP')
+  if(n)g.log.unshift((t.name||names[t.k])+' loses '+n+' HP')
   t.hp=Math.max(0,t.hp-n)
+  if(n)F.hurt(g,t)
+  if(!t.hp)F.bury(g,t,rooms[g.i][0])
  }
  if(writing(g)){
   const heal=regen(g)
   if(heal){g.hp+=heal;g.log.unshift('Heart restores '+heal+' HP')}
   if(!g.muted.includes(1)&&rotated(g)){g.parts=rotated(g);g.log.unshift('The eye rotates the three parts.')}
  }
- if(!live(g).some(t=>t.k!==4)||g.seal&&live(g).length<5||g.i===7&&live(g).length<4){g.state='lost';return}
+ if(g.i===9&&!g.broken&&F.vacancy(g.band)>=0||!live(g).some(t=>t.k!==4)||g.seal&&live(g).length<5||g.i===7&&live(g).length<4){g.state='lost';return}
  g.round++
  if(g.i===3){
   const next=[3,3,2,[1,2,3,2][(g.round-1)%4]]

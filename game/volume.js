@@ -9,8 +9,8 @@ export function camera(p,yaw,slice){
  return [280+46*(x-y),258+14*(6-x-y)+164*(2-z)]
 }
 function face(u){
- const i=u.art==null?u.k:u.art-16,cols=u.art==null?4:3
- return `<svg x="-17" y="-17" width="34" height="34" viewBox="${i%cols*100} ${Math.floor(i/cols)*100} 100 100"><image href="${u.art==null?'faces':'choir'}.png" width="${100*cols}" height="200" preserveAspectRatio="none"/></svg>`
+ const i=u.likeness??(u.art==null?u.k:u.art-16),cols=u.art==null?4:3
+ return `<svg x="-17" y="-17" width="34" height="34" viewBox="${i%cols*100} ${Math.floor(i/cols)*100} 100 100"><image href="${u.likeness!=null?'recruits':u.art==null?'faces':'choir'}.png" width="${100*cols}" height="200" preserveAspectRatio="none"/></svg>`
 }
 export function volume(g,opts){
  const {yaw,slice,legal,k,pads,showShape,suggested}=opts

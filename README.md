@@ -39,11 +39,25 @@ Open [localhost:8000](http://localhost:8000). The game uses native JavaScript mo
 
 Select a scholar with 1–4. Move up to two orthogonal steps and use one technique, in either order. Use Escape to undo a choice, Space to toggle the forecast, and Commit to finish the activation. The Field book explains enemy patterns and constructions.
 
+## The vacant chairs
+
+In the Academy, the evening coach brings two candidates for each discipline. Compare their traits under **Recruitment**. Hiring costs 2 silver and selects the novice for the next descent. The roster holds twelve. Use **Change** to release a reserve.
+
+At zero HP a scholar falls. Move a companion next to them and use **Carry** before the end of the following round, or win in time to rescue them. A wipe kills everyone still on the board. Check the Memorial for their last technique and the room where they fell.
+
+A rescue, a broken bond or a break at six strain can leave an affliction. A scholar can have one at a time. A Chapel cure costs 3 silver and also clears strain. Reserves recover HP while resting, but keep their affliction until treated.
+
+For a new Cathedral or Library run, turn on **Mortal company** before starting to make deaths permanent within that chapter. There is no rescue round in this mode. Choose one of two successors for each empty chair. Damage on three occasions leaves a lasting affliction. Retrying preserves wounds, deaths and new appointments. Existing saves keep their original rules.
+
+## Reading the engravings
+
+Ability symbols appear on commands and on the board. The Academy animates committed plans. The Cathedral and Library trace techniques during planning so you can inspect a projection and undo it. Turn off Motion in Settings or use the system reduced-motion preference to skip the effects.
+
 ## The Inverted Cathedral
 
 Choose Chapter II directly or continue from the Academy after defeating the Rector. The new descent uses a separate save and its own techniques. Returning scholars bring their names and start at full health.
 
-The three numbers on each tile give its column, row and floor. In the first room, follow the white ring to the Nave to escape the red floor. Switch between Stack and individual floors, or rotate the stack with Q and E. Each climb costs one step. Use the forecast before committing. Retry restores the party as it entered the room.
+The three numbers on each tile give its column, row and floor. In the first room, follow the white ring to the Nave to escape the red floor. Switch between Stack and individual floors, or rotate the stack with Q and E. Each climb costs one step. Use the forecast before committing. With Mortal company off, Retry restores the party as it entered the room.
 
 After the first bell, choose a route through the choir. Study the burial plane, rest, and decide whether to risk the rose window. In the vault, use the gold corners for a suggested solution or devise another formation. All four scholars must survive until the Architect lies strictly inside their tetrahedron.
 
@@ -82,6 +96,9 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 | `game/encounters.js` | Enemy patterns, boss phases, and difficulty |
 | `game/disciplines.js` | Training, mastery paths, and save migration |
 | `game/main.js` | Board, menus, input, audio, and local saves |
+| `game/faculty.js` | Traits, afflictions, applicants and mortal companies |
+| `game/illuminations.js` | Command seals and projected geometry effects |
+| `game/combat.css` | Battle frames, recruitment and spell animations |
 | `game/animation.js` | Target previews and combat animations |
 
 The bundled fonts have their own licenses in [sans-license.txt](game/sans-license.txt) and [serif-license.txt](game/serif-license.txt).
