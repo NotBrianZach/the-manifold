@@ -1,5 +1,5 @@
 import {applicant,spirit,scar,brace,virtues,virtue} from './faculty.js'
-import {inscribe} from './annals.js'
+import {inscribe,relief} from './annals.js'
 import {advance,migrate,prepare,techniques} from './disciplines.js'
 import {extraRooms,visitors,trials,rooted,pattern,health} from './encounters.js'
 import * as V from './space.js'
@@ -471,7 +471,7 @@ export function returnHome(g){
  for(let h of g.roster){
   let t=g.team.find(u=>u.id===h.id)
   if(!t){h.rest=false;h.hp=h.max;h.strain=0;continue}
-  Object.assign(h,t,{hp:Math.min(t.max,t.hp+4),strain:Math.max(0,t.strain-1),marks:t.marks+(g.wins>=2?1:0),out:false,b:0,g:0,guard:0,response:null,done:false})
+  Object.assign(h,t,{hp:Math.min(t.max,t.hp+4),strain:Math.max(0,t.strain-relief(t)),marks:t.marks+(g.wins>=2?1:0),out:false,b:0,g:0,guard:0,response:null,done:false})
   if(!g.study&&t.out&&!t.dead)scar(h,t.rescued?'Tremor':'Nightmares')
   if(t.rescued)h.friend=t.friend
   else if(g.team.some(u=>u.id===h.friend))delete h.friend
@@ -520,7 +520,11 @@ export function retire(g,id){
 }
 export function absolve(g,h){
  if(g.page!=='hall'||!g.roster.includes(h)||!h.affliction||g.silver<3)return false
- delete h.affliction;h.strain=0;g.silver-=3;return true
+ delete h.affliction;h.strain=0;g.silver-=3;h.cured=(h.cured||0)+1
+ // Being discharged is itself a line, and it can be written at the Chapel
+ // rather than waiting for the next descent to end.
+ inscribe(h)
+ return true
 }
 export function respond(g,choice,friend){
  const t=living(g).find(h=>h.id===g.prompts[0])

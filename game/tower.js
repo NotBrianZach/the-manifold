@@ -2,6 +2,7 @@ import {sigil,illuminateVolume} from './illuminations.js'
 import * as F from './faculty.js'
 import {chapterMark,tale} from './chronicle.js'
 import * as C from './cathedral.js'
+import * as A from './annals.js'
 import {copy,roles} from './engine.js'
 import {levels} from './encounters.js'
 import {volume,camera} from './volume.js'
@@ -57,7 +58,11 @@ export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,facul
    <small>${faculty()?'Your returning faculty begins at full health.':'Start here with the original faculty, or finish Chapter I to bring your scholars.'} Chapter II has its own skills and save.</small></main>`
  }
  function roster(){
-  return `<aside class="panel supplies"><h3>Field party</h3>${F.register(g.band)}<p>${g.salves} salves · 6 HP each</p>${g.team.map(h=>`<div class="line">${portrait(h)}<div class="grow"><strong>${h.name}</strong>${hp(h)}<small>${h.hp}/${h.max} · ${h.strain} strain</small></div>${b('heal:'+h.k,'Heal','mini',h.hp===h.max||!g.salves)}</div>`).join('')}</aside>`
+  return `<aside class="panel supplies"><h3>Field party</h3>${F.register(g.band)}<p>${g.salves} salves · 6 HP each</p>${g.team.map(h=>{
+   const line=A.latest(h)
+   return `<div class="line">${portrait(h)}<div class="grow"><strong>${h.name}</strong>${hp(h)}<small>${h.hp}/${h.max} · ${h.strain} strain${A.composed(h)?' · ✦ Composed':''}</small></div>${b('heal:'+h.k,'Heal','mini',h.hp===h.max||!g.salves)}</div>`
+    +(line?`<blockquote class="margin"><small>${line.title}</small><p>${line.text}</p></blockquote>`:'')
+  }).join('')}</aside>`
  }
  function map(){
   tale.discover('bell')

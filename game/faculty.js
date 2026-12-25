@@ -64,7 +64,9 @@ export function spirit(h,round,fallen){
 // between — the old ternary could only ever report one of them.
 export const brace=(h,n)=>n-(h.affliction==='Tremor'?2:h.affliction==='Nightmares'?1:0)+(h.response==='Stalwart'?1:0)
 export function scar(h,kind){
- if(!h.affliction)h.affliction=kind
+ // Counted separately from `affliction`, which a Chapel cure clears. Having
+ // once been afflicted is not undone by being treated for it.
+ if(!h.affliction){h.affliction=kind;h.scarred=(h.scarred||0)+1}
 }
 export function applicant(serial,k,n,week=1){
  const names=[['Mira','Bram','Signe','Vesper'],['Idris','Hilde','Lucan','Lin']]

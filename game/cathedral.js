@@ -1,4 +1,5 @@
 import * as F from './faculty.js'
+import * as A from './annals.js'
 import * as V from './space.js'
 import {roles,max,copy,guard} from './engine.js'
 export const space=V.lattice([5,5,3]), cells=[...space.points()]
@@ -137,7 +138,7 @@ function reveal(g){
   if(h.strain<6)continue
   const held=tempered(g,h)
   h.strain=0
-  if(held){h.response=held;log(g,h.name+' holds · '+held+'.')}
+  if(held){h.response=held;h.virtues=(h.virtues||0)+1;log(g,h.name+' holds · '+held+'.')}
   else{h.shaken=true;log(g,h.name+' breaks. Only one step this round.')}
  }
  // Three passes, because each one can undo the last and the order is the ruling.
@@ -190,7 +191,7 @@ function wound(g,h,n){
  // descent, exactly as engine.stricken refuses to add any once a response is
  // set. Without this a virtue would just postpone the next break, and the
  // reward for arranging a rank would last one volley.
- if(n){h.hp=Math.max(0,h.hp-n);F.hurt(g,h);if(!h.hp)F.bury(g,h,chambers[g.id][0]);if(!h.response)h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
+ if(n){h.hp=Math.max(0,h.hp-n);F.hurt(g,h);if(!h.hp){F.bury(g,h,chambers[g.id][0]);h.fell=true};if(!h.response)h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
 }
 export function surround(g){
  const boss=foes(g).find(e=>e.type===5)
@@ -199,6 +200,9 @@ export function surround(g){
 function unseal(g){
  if(!g.opened&&surround(g)){
   g.opened=true;log(g,'Four corners enclose the Architect. His shell shatters.');strike(g,g.enemies[0],10)
+  // Every scholar still standing is one of the four corners by definition:
+  // `solid` needs all four alive to have a rank of three.
+  for(const h of alive(g))h.corners=(h.corners||0)+1
  }
 }
 export function walk(g,k,p){
@@ -237,7 +241,14 @@ function settle(g){
  if(!foes(g).length){
   g.clears.push(g.id)
   g.fallen=g.team.filter(h=>!h.hp).map(h=>h.name)
-  g.team.forEach(h=>{h.hp=Math.max(g.band?0:1,h.hp);h.strain=Math.max(0,h.strain-1)})
+  // A chamber counts for whoever was still standing when it went quiet, and the
+  // margin is written here rather than at the end of the descent — there may
+  // not be an end of the descent.
+  for(const h of g.team){
+   if(h.hp)h.chambers=(h.chambers||0)+1
+   if(!h.dead)A.inscribe(h,A.cathedral)
+  }
+  g.team.forEach(h=>{h.hp=Math.max(g.band?0:1,h.hp);h.strain=Math.max(0,h.strain-A.relief(h))})
   delete g.checkpoint
   g.page=g.id==='vault'?'won':'clear'
   return

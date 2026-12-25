@@ -1140,6 +1140,78 @@ test('A margin follows its scholar into the Memorial, and a successor starts bla
  returnHome(g)
  assert.equal(E.party(g)[2].annals,undefined,'the chair outlives the person; the margin does not')
 })
+// Cheap guard against a typo in sixty-eight hand-written passages.
+test('Every beat has a unique id and four distinct voices',()=>{
+ const all=[...A.academy,...A.cathedral,...A.library]
+ assert.equal(new Set(all.map(b=>b.id)).size,all.length,'ids collide across chapters')
+ for(const b of all){
+  assert.ok(A.passages[b.id],b.id+' has no passages')
+  assert.equal(A.passages[b.id].length,4,b.id+' is missing a voice')
+  assert.equal(new Set(A.passages[b.id]).size,4,b.id+' repeats a voice')
+  assert.ok(b.title&&A.find(b.id),b.id+' is not findable')
+ }
+})
+test('The longer arc: a rescue given, a scar taken, a discharge and the full case',()=>{
+ const g=fresh();depart(g);drill(g);ward(g)
+ g.team[0].saved=1;g.team[0].xp=5
+ F.scar(g.team[1],'Tremor')
+ returnHome(g)
+ const saviour=E.party(g)[0],scarred=E.party(g)[1]
+ assert.ok(saviour.annals.includes('saviour'))
+ assert.ok(saviour.annals.includes('doctor'),'the full instrument case')
+ assert.match(A.latest(saviour).text,/instrument case/)
+ assert.ok(scarred.annals.includes('blooded'))
+ assert.equal(scarred.scarred,1)
+ g.page='hall';g.silver=5
+ assert.ok(E.absolve(g,scarred))
+ assert.equal(scarred.affliction,undefined)
+ assert.ok(scarred.annals.includes('cured'),'the Chapel writes at once, not next week')
+ assert.ok(scarred.annals.includes('blooded'),'and a cure does not unwrite having been afflicted')
+})
+test('Composure is one extra point of strain shed, earned once, at the third line',()=>{
+ assert.equal(A.relief({annals:['first','saviour']}),1)
+ assert.equal(A.relief({annals:['first','saviour','carried']}),2,'the third line is worth exactly one point')
+ assert.equal(A.relief({annals:['first','saviour','carried','blooded','held','mastery','doctor']}),2,'a seventh is worth no more')
+ assert.equal(A.relief({}),1,'an empty margin changes nothing')
+ // It touches the break clock and nothing else — no damage arithmetic moves.
+ const g=fresh();depart(g);drill(g)
+ g.team[0].annals=['first','saviour','carried'];g.team[0].strain=4
+ g.team[1].annals=['first'];g.team[1].strain=4
+ returnHome(g)
+ assert.equal(E.party(g)[0].strain,2,'a composed scholar sheds two')
+ assert.equal(E.party(g)[1].strain,3,'everyone else sheds one')
+})
+test('The Cathedral writes its own margins, in its own set',()=>{
+ const g=C.begin(1);C.enter(g,'porch')
+ quiet(g)
+ g.team[0].strain=6
+ C.commit(g,null)
+ assert.equal(g.team[0].virtues,1,'a hold under the bell is tallied')
+ g.enemies[0].hp=0;C.commit(g,null)
+ assert.equal(g.page,'clear')
+ const [held,plain]=g.team
+ assert.deepEqual(held.annals,['c.bell','c.held'])
+ assert.deepEqual(plain.annals,['c.bell'],'only the one who held closed a rank')
+ assert.equal(held.chambers,1)
+ assert.match(A.latest(held).text,/under the bell/)
+ assert.ok(!held.annals.some(id=>A.academy.some(b=>b.id===id)),'and no Academy beat leaks in')
+})
+test('A Library crossing is counted, and its margin is kept by discipline',()=>{
+ const g=L.begin(0,0)
+ const h=g.team[0]
+ const across=L.moves(g,h).find(p=>p[3]!==h.p[3])
+ assert.ok(across,'the first encounter offers a crossing')
+ L.walk(g,h.id,across)
+ assert.equal(h.crossings,1)
+ assert.equal(L.unit(g,h.id).p[3],across[3])
+ // The chair, not the body: a margin indexed by discipline outlives the party
+ // the Library rebuilds for every encounter.
+ const chair={k:2,annals:[],crossings:1,leaves:5}
+ assert.deepEqual(A.inscribe(chair,A.library),['l.cross','l.deep'])
+ chair.bound=true
+ assert.deepEqual(A.inscribe(chair,A.library),['l.author'])
+ assert.match(A.latest(chair).text,/four dimensions/,'and it speaks as the Fencer')
+})
 import * as S from './game/slots.js'
 const shelf=(seed={})=>{
  const m={...seed}

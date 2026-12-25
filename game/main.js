@@ -679,7 +679,7 @@ function click(a){
  case 'backmap':g.page='map';break
  case 'reveal':E.reveal(g);break
  case 'dress':g.stock--;g.team[n].hp=Math.min(g.team[n].max,g.team[n].hp+4);break
- case 'camp':g.stock--;living(g).forEach(t=>{t.hp=Math.min(t.max,t.hp+3);if(!t.response)t.strain=Math.max(0,t.strain-1)});g.stage++;break
+ case 'camp':g.stock--;living(g).forEach(t=>{t.hp=Math.min(t.max,t.hp+3);if(!t.response)t.strain=Math.max(0,t.strain-A.relief(t))});g.stage++;break
  case 'walk':g.stage++;break
  case 'open':g.loot+=3;E.stricken(g,g.team[n],2);g.stage++;break
  case 'fix':case 'detach':{

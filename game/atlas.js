@@ -5,6 +5,7 @@ import * as L from './library.js'
 import {same,key} from './space.js'
 import {roles} from './engine.js'
 import * as S from './slots.js'
+import * as A from './annals.js'
 const {worlds,floors,rooms,roomList,live,pads}=L
 const storeKey=()=>S.key('library')
 const where=p=>worlds[p[3]]+' · '+floors[p[2]]+' ('+p.slice(0,2).join(', ')+')'
@@ -17,22 +18,38 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
  // `k` is the selected unit's id, never its position in g.team. `names` stays
  // indexed by discipline, for the gold corners and the scripted advice; a unit's
  // own label always comes from L.nameOf.
- let fatal='',names=L.names,mortal=false,showMove=false,g,save,k=0,draft=[],yaw=0,z=2,stack=false,hints=true,level=0,highest=0,screen='intro',back,warning=''
+ let fatal='',names=L.names,mortal=false,showMove=false,g,save,k=0,draft=[],yaw=0,z=2,stack=false,hints=true,level=0,highest=0,screen='intro',back,warning='',margins={}
  const b=(id,label,cl='',off=false,title='')=>btn('folio:'+id,label,cl,off,title)
  // Re-read on every entry: the module is built once but the open ledger is not
  // fixed for the session. `load` has to clear as well as set, or a second ledger
  // with no Library progress would inherit the first one's Continue button.
  function load(){
-  save=undefined;highest=0;hints=true;level=0;g=undefined
+  save=undefined;highest=0;hints=true;level=0;g=undefined;margins={}
   try{
    const record=JSON.parse(env.localStorage.getItem(storeKey()))
-   if(record){save=record.g;highest=record.highest;level=save.level;hints=record.hints}
+   if(record){save=record.g;highest=record.highest;level=save.level;hints=record.hints;margins=record.margins||{}}
   }catch{}
  }
  load()
+ // The Library builds a fresh party for every encounter and keeps no roster, so
+ // a margin cannot live on the team the way it does in the other two chapters.
+ // It is kept by DISCIPLINE in the chapter's own save instead — the chair
+ // persists even when the body does not, which is the Library's whole subject.
+ function fold(){
+  if(!g||g.state!=='clear'||g.folded)return
+  g.folded=true
+  for(const h of g.team){
+   const m=margins[h.k]||(margins[h.k]={k:h.k,annals:[],crossings:0,leaves:0})
+   m.crossings+=h.crossings||0
+   m.leaves=Math.max(m.leaves,g.i+1)
+   if(g.i===9)m.bound=true
+   A.inscribe(m,A.library)
+  }
+ }
  function persist(){
+  fold()
   save=structuredClone(g)
-  try{env.localStorage.setItem(storeKey(),JSON.stringify({g,highest,hints}));S.touch()}catch{warning='Storage unavailable. Keep this tab open.'}
+  try{env.localStorage.setItem(storeKey(),JSON.stringify({g,highest,hints,margins}));S.touch()}catch{warning='Storage unavailable. Keep this tab open.'}
  }
  function reset(){
   showMove=false;draft=[];k=(L.free(g)[0]||live(g)[0]||g.team[0]).id;z=L.unit(g,k).p[2]
@@ -44,12 +61,22 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   }
   g=L.begin(i,level);F.join(g,band);yaw=0;stack=i===6||i===8;reset();persist();draw(true)
  }
+ // Kept by discipline, so the board reads as four chairs rather than four people.
+ function marginBoard(){
+  const held=[0,1,2,3].map(j=>margins[j]).filter(m=>m&&A.latest(m))
+  if(!held.length)return ''
+  return `<section class="aMargins"><div class="kicker">The margins</div>${held.map(m=>{
+   const line=A.latest(m)
+   return `<article class="margin"><small>${roles[m.k]} &nbsp;·&nbsp; ${line.title}</small><p>${line.text}</p></article>`
+  }).join('')}</section>`
+ }
  const heading=()=>`<div class="aHead"><span class="kicker">III &nbsp; ◆ &nbsp; The Unwritten Library</span><div>${screen==='play'?b('hints',hints?'Hints on':'Hints off','mini')+b('notes','Field notes','mini')+b('retry','Retry','mini'):''}${screen!=='intro'?b('home','Library','mini'):''}${b('exit','Title','mini')}</div></div>${warning}`
  function intro(){
   return `<section class="aIntro">${chapterMark(2)}<div class="kicker">Chapter III &nbsp; / &nbsp; Ten leaves</div><h1>The Unwritten<br>Library</h1>
    <p class="verse">“We found our names in the catalogue. Each appeared many times, in different hands, with different dates of death.”</p>
    <p>Two copies of a room sit one step apart. Walk between them. The first encounter starts with one scholar and one safe crossing.</p>
    ${save?b('resume',save.state==='clear'&&save.i===9?'Read the ending':'Continue · '+rooms[save.i][0],'gold big'):''}
+   ${marginBoard()}
    <div class="aModes">${['Pilgrim','Scholar','Ordeal'].map((s,j)=>b('level:'+j,s,level===j?'active':'')).join('')}</div>
    <small>${['Recommended for a first visit. Follow the white rings.','Stronger attacks and longer fights.','The Library strikes hardest.'][level]} Each room restores your party. Earlier chapters keep their own saves.</small>
    ${F.oath(b,mortal)}<div class="aModes">${b('new',save?'Start over':'Enter the Library',save?'':'gold')+(highest?b('index','Revisit a leaf'):'')}</div>

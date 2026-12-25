@@ -57,11 +57,15 @@ A rescue, a broken bond or a break at six strain can leave an affliction. A scho
 
 ## The margins
 
-Every scholar keeps a margin of their own, and it fills with what happens to the person rather than what the discipline can do. Six moments are written: the first week survived, the first time they were carried off the floor, a rank closed at six strain, a mastery chosen, a bonded friend buried, and five weeks of service. Each is written in the voice of their discipline, so the Surveyor, the Penitent, the Fencer and the Physician say four different things about the same event.
+Every scholar keeps a margin of their own, and it fills with what happens to the person rather than what the discipline can do. Each line is written in the voice of their discipline, so the Surveyor, the Penitent, the Fencer and the Physician say four different things about the same event.
+
+The Academy writes ten: a first week survived, a weight carried for someone else, being carried yourself, a first affliction, a rank closed at six strain, a mastery chosen, a discharge from the Chapel, a bonded friend buried, the full instrument case at five experience, and five weeks of service. The Cathedral keeps its own four — the first bell, a rank closed under it, standing the fourth corner when the Architect's shell broke, and reaching the last vault having never once fallen. The Library keeps three: a first crossing of the veil, the fifth leaf, and the binding of the Author.
 
 A margin is earned from play and never granted. A scholar who never falls never earns *Carried*; one who always breaks alone never earns a closed rank. Field study writes nothing — practice is not a life. The newest line sits beside their numbers in the roster, and **Read the margin** opens the whole arc.
 
-Margins change no roll. The Academy already grows a scholar in numbers, and those numbers are tuned; this is the person, not the statistics.
+Three lines make a scholar **composed**, and that is the only thing a margin changes: they shed one extra point of strain wherever strain is recovered — at the week's end, at camp, and between the Cathedral's chambers. It is strain and not guard on purpose. A flat point of guard at reveal reads like the smallest unit in the game, and in most rooms it is, but in the long ones it is not: measured, it took the Glass Cloister from 34 HP lost to 15.75 and turned its three-clears-in-four into four, which would have quietly settled a room that was deliberately left alone. Strain touches the break clock instead — the thing a margin is about — and the balance tables are identical with it on and off.
+
+The Library has no roster at all; it rebuilds its party for every encounter. Its margins are therefore kept by discipline rather than by person, which is the chapter's own subject: the chair persists even when the body does not.
 
 A margin belongs to the individual, not the chair. When a scholar dies their margin follows them into the Memorial — inscribed before burial, so a rank closed in the fight that killed them is still recorded — and their successor begins with an empty one.
 

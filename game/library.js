@@ -135,6 +135,9 @@ export function walk(g,id,p){
  const h=unit(g,id)
  if(!h)throw Error('No such scholar')
  if(!moves(g,h).some(q=>same(q,p)))throw Error('Unreachable')
+ // A crossing is a step that changes the room. Counted here, where the old and
+ // new coordinates are both still in hand.
+ if(h.p[3]!==p[3])h.crossings=(h.crossings||0)+1
  h.p=p;h.walked=true;check(g)
 }
 export function rotated(g){
