@@ -28,7 +28,15 @@ On NixOS, you can run the same server without installing Python globally.
 nix shell nixpkgs#python3 -c python3 -m http.server 8000 --bind 127.0.0.1 --directory game
 ```
 
-Open [localhost:8000](http://localhost:8000). The game uses native JavaScript modules. There is no build or dependency installation. Campaign progress lives in the browser for that origin.
+Open [localhost:8000](http://localhost:8000). The game uses native JavaScript modules. There is no build or dependency installation. Campaign progress lives in the browser for that origin, in three independent ledgers.
+
+## The shelf
+
+The game opens on three ledgers. Each is a separate campaign holding its own Academy, Cathedral and Library saves, and each shows what is in it: the week or the chapter reached, the standing roster, and how many scholars it has buried. Choose one to see the chapters. **Change** returns to the shelf.
+
+A campaign saved before the shelf existed is simply Ledger I, in the week you left it — the first ledger keeps the original storage keys, so there is no migration to go wrong.
+
+**Erase** clears all three chapters of one ledger and nothing else. The Chronicle is not part of a ledger: pages belong to the reader rather than to any one party, so they survive an erasure and accumulate across all three.
 
 ## First expedition
 
@@ -46,6 +54,16 @@ In the Academy, the evening coach brings two candidates for each discipline. Com
 At zero HP a scholar falls. Move a companion next to them and use **Carry** before the end of the following round, or win in time to rescue them. A wipe kills everyone still on the board. Check the Memorial for their last technique and the room where they fell.
 
 A rescue, a broken bond or a break at six strain can leave an affliction. A scholar can have one at a time. A Chapel cure costs 3 silver and also clears strain. Reserves recover HP while resting, but keep their affliction until treated.
+
+## The margins
+
+Every scholar keeps a margin of their own, and it fills with what happens to the person rather than what the discipline can do. Six moments are written: the first week survived, the first time they were carried off the floor, a rank closed at six strain, a mastery chosen, a bonded friend buried, and five weeks of service. Each is written in the voice of their discipline, so the Surveyor, the Penitent, the Fencer and the Physician say four different things about the same event.
+
+A margin is earned from play and never granted. A scholar who never falls never earns *Carried*; one who always breaks alone never earns a closed rank. Field study writes nothing — practice is not a life. The newest line sits beside their numbers in the roster, and **Read the margin** opens the whole arc.
+
+Margins change no roll. The Academy already grows a scholar in numbers, and those numbers are tuned; this is the person, not the statistics.
+
+A margin belongs to the individual, not the chair. When a scholar dies their margin follows them into the Memorial — inscribed before burial, so a rank closed in the fight that killed them is still recorded — and their successor begins with an empty one.
 
 ## Closing ranks
 
@@ -118,6 +136,8 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 | `game/engine.js` | Combat state, movement, geometry, turn resolution, and expeditions |
 | `game/encounters.js` | Enemy patterns, boss phases, and difficulty |
 | `game/disciplines.js` | Training, mastery paths, and save migration |
+| `game/slots.js` | The three ledgers, their storage keys and the shelf digest |
+| `game/annals.js` | Per-scholar margins: the six beats and the four voices |
 | `game/main.js` | Board, menus, input, audio, and local saves |
 | `game/faculty.js` | Traits, afflictions, virtues, applicants and mortal companies |
 | `game/illuminations.js` | Command seals and projected geometry effects |

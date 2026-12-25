@@ -1,4 +1,5 @@
 import {applicant,spirit,scar,brace,virtues,virtue} from './faculty.js'
+import {inscribe} from './annals.js'
 import {advance,migrate,prepare,techniques} from './disciplines.js'
 import {extraRooms,visitors,trials,rooted,pattern,health} from './encounters.js'
 import * as V from './space.js'
@@ -369,7 +370,9 @@ export function act(g,k,s,targets){
  case 'Brace':guard(h,brace(h,3));break
  case 'Clamp':if(!h.alt)t.b=0;t.g=0;break
  case 'Suture':t.hp=Math.min(t.max,t.hp+(Math.floor((h.path==='Surgeon'?7:5)/(h!==t&&t.response==='Detachment'?2:1))));g.sutures--;break
- case 'Carry':g.stock--;carry(t);t.friend=h.id;t.rescuer=h.name;t.rescued=true;break
+ // Both halves of a rescue are remembered: the margin of the one who knelt and
+ // the margin of the one who was lifted read very differently.
+ case 'Carry':g.stock--;carry(t);t.friend=h.id;t.rescuer=h.name;t.rescued=true;h.saved=(h.saved||0)+1;break
  }
  if(h.path==='Dervish'&&['Bond','Passage','Orbit'].includes(s))guard(h,2)
  frame(g,s,start,targets,constructs.includes(s)?g.fresh:null)
@@ -377,7 +380,10 @@ export function act(g,k,s,targets){
 function die(g,h){
  if(h.dead)return
  h.dead=true;h.hp=0;h.out=true
- g.grave.push({id:h.id,trait:h.trait,affliction:h.affliction,likeness:h.likeness,xp:h.xp,cause:h.cause,name:h.name,k:h.k,week:g.week,room:rooms[g.key][0],last:h.last,rescuer:h.rescuer})
+ // Inscribe before burying, so a scholar who held a rank in the fight that
+ // killed them is remembered for it. They will not reach another `returnHome`.
+ inscribe(h)
+ g.grave.push({id:h.id,trait:h.trait,affliction:h.affliction,likeness:h.likeness,xp:h.xp,cause:h.cause,name:h.name,k:h.k,week:g.week,room:rooms[g.key][0],last:h.last,rescuer:h.rescuer,annals:h.annals})
  log(g,h.name+' died in '+rooms[g.key][0]+'.')
  living(g).forEach(t=>{if(!g.study&&(t.friend===h.id||h.friend===t.id))scar(t,'Grief');stricken(g,t,1)})
 }
@@ -469,8 +475,17 @@ export function returnHome(g){
   if(!g.study&&t.out&&!t.dead)scar(h,t.rescued?'Tremor':'Nightmares')
   if(t.rescued)h.friend=t.friend
   else if(g.team.some(u=>u.id===h.friend))delete h.friend
+  if(!g.study){
+   h.served=(h.served||0)+1
+   if(t.rescued)h.carried=(h.carried||0)+1
+   // Read the bond off the TEAM member, and here rather than below: an
+   // unrescued bond is dissolved a few lines down, so by then there is nothing
+   // left to mourn with. Counted from the bond, not from who stood nearby.
+   if(!t.dead&&t.friend!=null&&g.team.some(u=>u.dead&&u.id===t.friend))h.mourned=(h.mourned||0)+1
+  }
   delete h.rescued
  }
+ if(!g.study)for(const h of g.roster)if(!h.dead&&g.team.some(t=>t.id===h.id))inscribe(h)
  const lost=g.team.filter(t=>t.dead).map(t=>t.name)
  if(lost.length)g.summary+=' In memory of '+lost.join(', ')+'.'
  g.roster=g.roster.filter(t=>!t.dead)
@@ -518,6 +533,9 @@ export function respond(g,choice,friend){
  if(virtues[choice]&&choice!==tempered(g,t))return
  g.prompts.shift();t.response=choice;t.fix=friend
  if(virtues[choice]){
+  // The virtue itself ends with the expedition. That it happened does not:
+  // `returnHome` nulls `response`, so the tally is what reaches the margin.
+  t.virtues=(t.virtues||0)+1
   log(g,t.name+' holds · '+choice+'.')
   return
  }

@@ -1048,3 +1048,201 @@ test('The last bell can be reconsidered, then a Library recruit persists across 
  assert.equal(g.band.graves.length,1)
  assert.equal(g.team[0].hp,16)
 })
+
+import * as A from './game/annals.js'
+// The margin is earned from play, never granted. These drive real weeks rather
+// than poking `annals` directly, because the thing worth protecting is the link
+// between what happened and what gets written.
+test('A margin fills from a week actually served, in each discipline’s own voice',()=>{
+ const g=fresh();depart(g)
+ for(const h of g.team)assert.equal(h.annals,undefined,'nothing is written in advance')
+ drill(g);ward(g);returnHome(g)
+ const four=E.party(g)
+ assert.deepEqual(four.map(h=>h.annals),[['first'],['first'],['first'],['first']])
+ assert.deepEqual(four.map(h=>h.served),[1,1,1,1])
+ assert.equal(new Set(A.passages.first).size,4,'four disciplines, four passages')
+ assert.match(A.latest(four[0]).text,/east stair/,'the Surveyor measures')
+ assert.match(A.latest(four[3]).text,/ledger/,'the Physician counts')
+ // A second week adds nothing it has already said.
+ depart(g);drill(g);ward(g);returnHome(g)
+ assert.deepEqual(E.party(g)[0].annals,['first'])
+ assert.equal(E.party(g)[0].served,2)
+})
+test('Field study writes no margin',()=>{
+ const g=study()
+ play(g,2,stab(44),move(48));play(g,0,['Triangulate',62,48])
+ returnHome(g)
+ assert.ok(g.roster.every(h=>!h.annals),'practice is not a life')
+ assert.ok(g.roster.every(h=>!h.served))
+})
+test('A rescue is remembered on both sides of it',()=>{
+ let g=study()
+ play(g,2,stab(44),move(48));play(g,0,['Triangulate',62,48])
+ g.team[0].hp=1;g.team[0].b=1
+ play(g,3,move(31),['Clamp',31]);play(g,1,['Vow',48])
+ play(g,3,move(21),['Carry',22]);commit(g,null)
+ assert.equal(g.team[3].saved,1,'the one who knelt')
+ assert.equal(g.team[0].rescued,true,'the one who was lifted')
+})
+test('Being carried home writes a line the unscathed never earn',()=>{
+ const g=fresh();depart(g);drill(g);ward(g)
+ g.team[0].rescued=true
+ returnHome(g)
+ const carried=E.party(g)[0],whole=E.party(g)[1]
+ assert.deepEqual(carried.annals,['first','carried'])
+ assert.equal(carried.carried,1)
+ assert.match(A.latest(carried).text,/chart was right/)
+ assert.deepEqual(whole.annals,['first'],'and the one who never fell has no such line')
+})
+test('A closed rank outlasts the virtue that ended with the expedition',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const h=g.team[0]
+ E.stricken(g,h,6);E.respond(g,E.tempered(g,h))
+ assert.equal(h.virtues,1)
+ g.team[1].path='Bastion'
+ returnHome(g)
+ const home=E.party(g)[0]
+ assert.equal(home.response,null,'the virtue itself is spent')
+ assert.ok(home.annals.includes('held'),'that it happened is not')
+ assert.match(A.latest(home).text,/two paces/)
+ assert.ok(E.party(g)[1].annals.includes('mastery'),'and a chosen line reads differently')
+})
+test('A bonded friend buried is counted from the bond, not from proximity',()=>{
+ const g=fresh();depart(g);start(g,'reading')
+ const [a,b,c]=g.team
+ a.friend=b.id
+ b.dead=true
+ returnHome(g)
+ const mourner=g.roster.find(h=>h.id===a.id)
+ assert.equal(mourner.mourned,1)
+ assert.ok(mourner.annals.includes('mourned'))
+ assert.equal(g.roster.find(h=>h.id===c.id).mourned,undefined,'a bystander is not a mourner')
+ assert.ok(!g.roster.some(h=>h.id===b.id),'and the dead leave the roster')
+})
+test('Five weeks reads as tenure',()=>{
+ const g=fresh();depart(g);drill(g)
+ for(const h of g.team)h.served=4
+ returnHome(g)
+ const h=E.party(g)[2]
+ assert.equal(h.served,5)
+ assert.deepEqual(h.annals,['first','tenured'],'declaration order, not the order they fired')
+ assert.match(A.latest(h).text,/flinching/)
+})
+test('A margin follows its scholar into the Memorial, and a successor starts blank',()=>{
+ const g=fresh();depart(g);drill(g);ward(g);returnHome(g)
+ depart(g);start(g,'reading')
+ const doomed=g.team[2];doomed.virtues=1
+ for(const t of g.team)t.b=t.hp=4
+ resolve(g)
+ assert.equal(g.result,'lost')
+ const obit=g.grave.find(t=>t.id===doomed.id)
+ assert.deepEqual(obit.annals,['first','held'],'inscribed before burial, so the last week counts')
+ returnHome(g)
+ assert.equal(E.party(g)[2].annals,undefined,'the chair outlives the person; the margin does not')
+})
+import * as S from './game/slots.js'
+const shelf=(seed={})=>{
+ const m={...seed}
+ return {getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},map:m}
+}
+// The whole point of the first ledger's naming: a campaign saved before the
+// shelf existed must still be there afterwards, with no migration step.
+test('The first ledger is the original save, and only the others are prefixed',()=>{
+ assert.equal(S.keyFor(0,'chapter1'),'manifold.chapter1.1')
+ assert.equal(S.keyFor(0,'cathedral'),'manifold.cathedral.1')
+ assert.equal(S.keyFor(0,'library'),'manifold.library.1')
+ assert.equal(S.keyFor(1,'chapter1'),'manifold.s2.chapter1.1')
+ assert.equal(S.keyFor(2,'library'),'manifold.s3.library.1')
+ const box=shelf({'manifold.chapter1.1':JSON.stringify({week:7})})
+ assert.equal(S.digest(0,box).lines[0].label,'Week 7','a pre-shelf save reads as ledger I')
+ assert.ok(S.digest(1,box).empty,'and does not leak into ledger II')
+})
+test('A ledger reports its chapters, its roster and its dead',()=>{
+ const box=shelf({
+  'manifold.s2.chapter1.1':JSON.stringify({week:4,roster:[{name:'Elian'},{name:'Ivo'},{name:'Mira Vale',dead:true}],grave:[{name:'Mira Vale'}]}),
+  'manifold.s2.cathedral.1':JSON.stringify({team:[{name:'Elian'}],clears:['porch','pipes']}),
+  'manifold.s2.library.1':JSON.stringify({highest:2,g:{i:3,state:'play'}})
+ })
+ const d=S.digest(1,box)
+ assert.equal(d.empty,false)
+ assert.deepEqual(d.lines.map(l=>l.label),['Week 4','2 chambers','Leaf 3'])
+ assert.deepEqual(d.scholars,['Elian','Ivo'],'the dead are not the face of the ledger')
+ assert.equal(d.graves,1)
+ assert.equal(S.digest(1,shelf({'manifold.s2.cathedral.1':JSON.stringify({team:[{name:'Elian'}],clears:['porch']})})).lines[0].label,'1 chamber')
+})
+test('A finished campaign and a practice save read differently',()=>{
+ const won=S.digest(0,shelf({'manifold.chapter1.1':JSON.stringify({week:9,won:true})}))
+ assert.equal(won.lines[0].label,'The Rector has fallen')
+ // Field study writes nothing a ledger should advertise.
+ assert.ok(S.digest(0,shelf({'manifold.chapter1.1':JSON.stringify({week:1,study:true})})).empty)
+})
+test('Erasing one ledger leaves the others and the Chronicle standing',()=>{
+ const box=shelf({
+  'manifold.chapter1.1':JSON.stringify({week:2}),
+  'manifold.s2.chapter1.1':JSON.stringify({week:5}),
+  'manifold.s2.cathedral.1':JSON.stringify({team:[{name:'Ivo'}],clears:[]}),
+  'manifold.s2.stamp':'1700000000000',
+  'manifold.chronicle.1':JSON.stringify({seen:['supper','chalk'],ending:''})
+ })
+ S.erase(1,box)
+ assert.ok(S.digest(1,box).empty)
+ assert.equal(S.digest(0,box).lines[0].label,'Week 2','a neighbour is untouched')
+ assert.ok(box.map['manifold.chronicle.1'],'the pages are the reader’s, not the party’s')
+ assert.equal(box.map['manifold.s2.stamp'],undefined)
+})
+test('The open ledger round-trips and refuses nonsense',()=>{
+ const box=shelf()
+ assert.equal(S.use(2,box),2)
+ assert.equal(S.restore(box),2)
+ assert.equal(S.use(9,box),0,'out of range falls back to the first ledger')
+ assert.equal(S.restore(shelf({'manifold.ledger':'frog'})),0)
+ assert.equal(S.use(0,box),0)
+})
+// Drives the real title screen under a DOM shim. Last in the file on purpose:
+// main.js installs itself on import and keeps the globals it finds.
+test('The shelf opens the game, and choosing a ledger changes which save is live',async()=>{
+ const taps={}
+ const node=()=>{
+  const n={innerHTML:'',textContent:'',scrollTop:0,dataset:{},style:{},open:false,
+   classList:{add(){},remove(){},toggle(){},contains:()=>false},
+   addEventListener(type,fn){taps[type]=fn},
+   append(){},replaceChildren(){},remove(){},showModal(){n.open=true},close(){n.open=false},
+   querySelector:()=>null,querySelectorAll:()=>[],focus(){},closest:()=>null}
+  return n
+ }
+ const app=node(),modal=node(),notice=node(),box={}
+ globalThis.localStorage={getItem:k=>k in box?box[k]:null,setItem:(k,v)=>{box[k]=String(v)},removeItem:k=>{delete box[k]}}
+ globalThis.document={body:{},documentElement:node(),activeElement:null,hidden:false,
+  querySelector:s=>({'#app':app,'#modal':modal,'#notice':notice})[s]||null,
+  querySelectorAll:()=>[],createElement:node,addEventListener(type,fn){taps['doc:'+type]=fn}}
+ globalThis.window={scrollTo(){},addEventListener(){}}
+ globalThis.scrollTo=()=>{}
+ // A campaign saved before the shelf existed, plus a cathedral run in ledger III.
+ box['manifold.chapter1.1']=JSON.stringify({week:6,silver:5,folios:2,level:1,bonds:[],stats:{wins:2,loss:{},echoes:0},
+  roster:[{name:'Elian',k:0,id:0,hp:16,max:16,strain:0},{name:'Ivo',k:1,id:1,hp:24,max:24,strain:0}],grave:[{name:'Signe Grey'}]})
+ box['manifold.s3.cathedral.1']=JSON.stringify({version:1,level:1,page:'map',stage:1,clears:['porch'],rounds:4,salves:2,boon:'',log:[],
+  team:[{k:0,name:'Elian',hp:16,max:16,strain:0,guard:0}]})
+
+ await import('./game/main.js')
+ const tap=a=>taps['doc:click']({target:{closest:()=>({dataset:{a},disabled:false})}})
+
+ assert.equal((app.innerHTML.match(/data-a="ledger:/g)||[]).length,3,'the game opens on the shelf')
+ assert.match(app.innerHTML,/Ledger I[\s\S]*?Week 6/,'a pre-shelf save is simply ledger I')
+ assert.match(app.innerHTML,/Elian, Ivo/)
+ assert.match(app.innerHTML,/1 lost/,'and its memorial is counted')
+ assert.match(app.innerHTML,/Ledger III[\s\S]*?1 chamber/)
+ assert.equal((app.innerHTML.match(/data-a="wipe:/g)||[]).length,2,'an empty ledger has nothing to erase')
+ assert.ok(!/data-a="cathedral"/.test(app.innerHTML),'no chapter is reachable before a ledger is chosen')
+
+ tap('ledger:2')
+ assert.match(app.innerHTML,/data-a="cathedral"/,'choosing a ledger reveals the chapters')
+ assert.match(app.innerHTML,/Begin the expedition/,'ledger III has no Academy save of its own')
+ tap('shelf');tap('ledger:0')
+ assert.match(app.innerHTML,/Continue · Week 6/,'and ledger I still has its week')
+
+ tap('shelf');tap('wipe:2')
+ assert.match(modal.innerHTML,/Erase ledger III\?/)
+ tap('burn:2')
+ assert.equal(box['manifold.s3.cathedral.1'],undefined)
+ assert.ok(box['manifold.chapter1.1'],'erasing one ledger spares its neighbours')
+})

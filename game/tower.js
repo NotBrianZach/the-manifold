@@ -6,18 +6,20 @@ import {copy,roles} from './engine.js'
 import {levels} from './encounters.js'
 import {volume,camera} from './volume.js'
 import {same,key} from './space.js'
-const saveKey='manifold.cathedral.1'
+import * as S from './slots.js'
 const {alive,foes,floors,position,at,pads}=C
 export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,faculty}){
  let mortal=false,g,k=0,yaw=0,slice=0,mode='',draft=[],showPads=true,rods=false,hints=true,difficulty=1,backup,stash
- try{backup=JSON.parse(localStorage.getItem(saveKey))}catch{}
+ // Read on entry rather than at construction. The ledger can change between one
+ // visit to the cathedral and the next, and this module is built once.
+ const saveKey=()=>S.key('cathedral')
  const b=(id,label,cl='',off=false,title='')=>btn('v:'+id,label,cl,off,title)
  const heading=()=>`<header>${b('exit','The Manifold','brand')}<div class="kicker">II · The Inverted Cathedral</div>
  <div class="actions">${g?b('home','Chapters','mini'):''}${b('help','Field notes','mini')}</div></header>`
  function save(){
   if(!g||g.page==='start')return
   backup=copy(g)
-  try{localStorage.setItem(saveKey,JSON.stringify(g))}catch{flash('Storage unavailable · keep this tab open')}
+  try{localStorage.setItem(saveKey(),JSON.stringify(g));S.touch()}catch{flash('Storage unavailable · keep this tab open')}
  }
  function reset(){
   draft=[];mode='';k=g?.team?.find(h=>h.hp&&!h.done)?.k??0
@@ -161,7 +163,10 @@ export function cathedral({openLibrary,btn,portrait,hp,app,flash,tone,exit,facul
   if(!overlay&&g&&g.page!=='fight'&&F.vacancy(g.band)>=0)page='<main class="wrap short">'+F.roll(g.band,b,portrait,roles)+F.register(g.band)+'</main>'
   app.innerHTML=heading()+page
  }
- function open(){g=null;overlay='';draw();window.scrollTo(0,0)}
+ function open(){
+  try{backup=JSON.parse(localStorage.getItem(saveKey()))}catch{backup=null}
+  g=null;overlay='';draw();window.scrollTo(0,0)
+ }
  function change(){save();reset();draw();window.scrollTo(0,0)}
  function ask(message,accept){
   const dialog=document.createElement('dialog')

@@ -4,8 +4,9 @@ import {chapterMark,tale,endings} from './chronicle.js'
 import * as L from './library.js'
 import {same,key} from './space.js'
 import {roles} from './engine.js'
+import * as S from './slots.js'
 const {worlds,floors,rooms,roomList,live,pads}=L
-const storeKey='manifold.library.1'
+const storeKey=()=>S.key('library')
 const where=p=>worlds[p[3]]+' · '+floors[p[2]]+' ('+p.slice(0,2).join(', ')+')'
 const at=(g,p)=>live(g).find(t=>same(t.p,p))
 const tag=(g,j)=>g.seal?'Seal':g.i===9&&!g.broken?['Hand','Eye','Heart'][j]:rooms[g.i][1]
@@ -18,13 +19,20 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
  // own label always comes from L.nameOf.
  let fatal='',names=L.names,mortal=false,showMove=false,g,save,k=0,draft=[],yaw=0,z=2,stack=false,hints=true,level=0,highest=0,screen='intro',back,warning=''
  const b=(id,label,cl='',off=false,title='')=>btn('folio:'+id,label,cl,off,title)
- try{
-  const record=JSON.parse(env.localStorage.getItem(storeKey))
-  if(record){save=record.g;highest=record.highest;level=save.level;hints=record.hints}
- }catch{}
+ // Re-read on every entry: the module is built once but the open ledger is not
+ // fixed for the session. `load` has to clear as well as set, or a second ledger
+ // with no Library progress would inherit the first one's Continue button.
+ function load(){
+  save=undefined;highest=0;hints=true;level=0;g=undefined
+  try{
+   const record=JSON.parse(env.localStorage.getItem(storeKey()))
+   if(record){save=record.g;highest=record.highest;level=save.level;hints=record.hints}
+  }catch{}
+ }
+ load()
  function persist(){
   save=structuredClone(g)
-  try{env.localStorage.setItem(storeKey,JSON.stringify({g,highest,hints}))}catch{warning='Storage unavailable. Keep this tab open.'}
+  try{env.localStorage.setItem(storeKey(),JSON.stringify({g,highest,hints}));S.touch()}catch{warning='Storage unavailable. Keep this tab open.'}
  }
  function reset(){
   showMove=false;draft=[];k=(L.free(g)[0]||live(g)[0]||g.team[0]).id;z=L.unit(g,k).p[2]
@@ -195,7 +203,7 @@ export function atlas({btn,app,portrait,tone,flash,exit},env=globalThis){
   app.innerHTML=heading()+html
   if(top)env.scrollTo(0,0)
  }
- function open(){screen='intro';draw(true)}
+ function open(){load();screen='intro';draw(true)}
  function click(id,value){
   const n=Number(value)
   if(id==='ending'&&screen==='clear'&&g.i===9){tale.decide(value);tone(440);return draw()}
