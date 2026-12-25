@@ -520,6 +520,52 @@ test('a scholar may cast before walking, once each per turn',()=>{
  assert.ok(C.moves(g,h).length&&C.targets(g,h,'Brace').length)
 })
 
+import {manifold,lattice,identity,swap,mirror,shear,invert,compose,applied,affine} from './game/space.js'
+test('transition maps invert exactly and refuse to be anything but a lattice bijection',()=>{
+ const m=shear(3,0,2,1,2)
+ assert.deepEqual(applied(m,[5,3,1]),[4,3,1])
+ assert.deepEqual(applied(m,[5,3,3]),[6,3,3])
+ assert.deepEqual(applied(invert(m),applied(m,[2,4,3])),[2,4,3])
+ assert.deepEqual(applied(compose(m,invert(m)),[3,3,2]),[3,3,2])
+ const flip=mirror(3,0,5)
+ assert.deepEqual(applied(flip,[1,2,3]),[5,2,3])
+ assert.deepEqual(applied(flip,applied(flip,[1,2,3])),[1,2,3])
+ assert.deepEqual(applied(swap(3,0,1),[2,4,1]),[4,2,1])
+ // Doubling an axis is a lattice map but not a bijection: two squares would
+ // share an image, so it cannot be a veil.
+ assert.throws(()=>invert(affine([[2,0,0],[0,1,0],[0,0,1]])),/lattice bijection/)
+})
+test('identity veils reproduce the plain lattice, and a real veil bends reach, overlap and range',()=>{
+ const extents=[5,5,3,3],flat=lattice(extents),plain=manifold(extents,[identity(3),identity(3)])
+ for(const p of [[1,1,1,1],[3,3,2,2],[5,5,3,3],[2,4,2,1]])
+  assert.deepEqual(plain.reach(p,2).map(q=>q.join()).sort(),flat.reach(p,2).map(q=>q.join()).sort(),'reach at '+p)
+ assert.deepEqual(plain.cross([3,4,2,1],1),[3,4,2,2])
+
+ // Written reads Erased sideways. Crossing transposes column and row, and
+ // crossing back undoes it.
+ const turned=manifold(extents,[swap(3,0,1),identity(3)])
+ assert.deepEqual(turned.cross([2,4,1,1],1),[4,2,1,2])
+ assert.deepEqual(turned.cross(turned.cross([2,4,1,1],1),-1),[2,4,1,1])
+ assert.deepEqual(turned.image([2,4,1,1],3),[4,2,1,3])
+
+ // Erased lets the floor bleed into the column. On the Crown the far column
+ // has no counterpart at all, so the charts only partly overlap and there is
+ // no veil to step through there.
+ const bled=manifold(extents,[shear(3,0,2,1,2),identity(3)])
+ assert.deepEqual(bled.cross([4,3,3,1],1),[5,3,3,2])
+ assert.equal(bled.image([5,3,3,1],2),null)
+ assert.equal(bled.cross([5,3,3,1],1),null)
+ assert.ok(!bled.neighbors([5,3,3,1]).some(q=>q[3]===2))
+ assert.ok(bled.neighbors([5,3,2,1]).some(q=>q[3]===2))
+
+ // Range is read in the attacker's chart, so the same pair of squares is near
+ // from one side of the veil and far from the other.
+ const a=[1,1,2,1],b=[3,1,3,2]
+ assert.equal(bled.apart(a,b),3)
+ assert.equal(bled.apart(b,a),6)
+ assert.equal(plain.apart(a,b),6)
+ assert.equal(plain.apart(b,a),6)
+})
 import * as L from './game/library.js'
 test('crossing changes only w, previews cancel damage and leave the original state alone',()=>{
  const g=L.begin(),h=g.team[0],p=[2,2,2,3]
@@ -532,6 +578,32 @@ test('crossing changes only w, previews cancel damage and leave the original sta
  assert.throws(()=>L.walk(v,0,h.p))
  assert.throws(()=>L.cast(v,0,'Brace'))
  assert.throws(()=>L.walk(g,0,[2,2,2,1]))
+})
+test('identity and discipline are separate: a reordered roster keeps every rule',()=>{
+ // Nothing in the rules may read a scholar's position in g.team. Hand the same
+ // party back with ids shuffled away from disciplines and reversed in the array,
+ // then drive it by id and check the discipline-keyed tables still follow the k.
+ const g=L.begin(9)
+ const before=g.team.map(h=>({k:h.k,hp:h.hp,p:h.p}))
+ g.team.forEach((h,n)=>{h.id=20+n})
+ g.team.reverse()
+ for(const h of g.team){
+  const was=before.find(t=>t.k===h.k)
+  assert.deepEqual(h.p,was.p,'discipline '+h.k+' kept its square')
+  assert.equal(L.unit(g,h.id),h)
+  assert.equal(L.member(g,h.k),h)
+  assert.equal(L.nameOf(h),L.names[h.k])
+ }
+ // Ray belongs to the Surveyor (k 0) wherever that scholar now sits in the array.
+ const surveyor=L.member(g,0)
+ assert.ok(L.actions(g,surveyor).some(a=>a.name.startsWith('Ray')))
+ assert.ok(!L.actions(g,L.member(g,1)).some(a=>a.name.startsWith('Ray')))
+ L.cast(g,surveyor.id,'Ray · Hand')
+ assert.equal(g.log[0].split(' · ')[0],L.names[0])
+ assert.ok(surveyor.acted)
+ assert.throws(()=>L.cast(g,0,'Brace'),/Unavailable technique/,'a stale array index is not an id')
+ for(const h of g.team)L.commit(g,h.id)
+ assert.equal(g.round,2)
 })
 test('the cage has a fourth exit, and correspondence attacks extend through it',()=>{
  const g=L.begin(1)
@@ -561,11 +633,66 @@ test('Bookworm swaps with an occupant and the Cartographer projects fixed lines'
  g.team[0].p=[3,3,2,2]
  for(const t of g.team)L.commit(g,t.k)
  assert.deepEqual(g.team[0].p,[3,3,2,1])
+ // The Cartographer forgets the room, so his line runs through every room at a
+ // fixed column, row and floor. From leaf six on, Erased numbers its columns
+ // backwards, so the line he wrote in Written at column 2 lands on column 4
+ // there: the same line of attack, read in two charts that disagree.
  const c=L.begin(5)
- assert.ok(L.danger(c,[2,2,2,1]))
+ assert.equal(L.rung(5),2)
+ assert.deepEqual(c.mark,[2,2,2,2])
+ assert.ok(L.danger(c,[4,2,2,1]))
+ assert.ok(!L.danger(c,[2,2,2,1]))
+ assert.ok(L.danger(c,[2,2,2,3]))
  L.walk(c,0,[2,2,1,2])
  assert.ok(L.danger(c,[2,2,2,2]))
  assert.ok(!L.danger(c,c.team[0].p))
+})
+test('the ladder rewrites the correspondence one rung at a time',()=>{
+ assert.deepEqual([...Array(10)].map((_,i)=>L.rung(i)),[0,0,0,1,1,2,2,3,3,3])
+ // Rung 0 teaches the identity: a crossing changes only the room.
+ const first=L.begin(0)
+ assert.deepEqual(L.counterpart(first,[2,2,2,2],3),[2,2,2,3])
+ // Rung 1 mirrors the columns of Erased, so a crossing moves you sideways.
+ const shelf=L.begin(3)
+ assert.deepEqual(L.counterpart(shelf,[2,2,2,2],1),[4,2,2,1])
+ assert.deepEqual(L.counterpart(shelf,[2,2,2,2],3),[2,2,2,3])
+ // Rung 2 adds Unwritten reading rows as columns.
+ const stair=L.begin(6)
+ assert.deepEqual(L.counterpart(stair,[2,4,2,2],3),[4,2,2,3])
+ assert.deepEqual(L.counterpart(stair,[2,4,2,2],1),[4,4,2,1])
+ // Rung 3 lets the floor lean into the column, and then the two rooms stop
+ // meeting everywhere: on the Crypt the far column has no counterpart at all,
+ // so there is no veil to step through from that square.
+ const orth=L.begin(7)
+ assert.deepEqual(L.counterpart(orth,[3,3,1,2],1),[4,3,1,1])
+ assert.deepEqual(L.counterpart(orth,[3,3,3,2],1),[2,3,3,1])
+ assert.deepEqual(L.counterpart(orth,[3,3,2,2],1),[3,3,2,1])
+ assert.equal(L.counterpart(orth,[5,3,1,2],1),null)
+ assert.ok(![1,2,3,4,5].some(x=>L.aligned(orth,[5,3,1,2],[x,3,1,1])),'no square in Erased is that point')
+ // The gap closes a crossing, not a route: you step to where the rooms still
+ // meet and cross from there, which costs the second half of your walk.
+ const edge={...orth,team:orth.team.map(h=>h.id===2?{...h,p:[5,3,1,2],walked:false}:h)}
+ const away=L.moves(edge,L.unit(edge,2))
+ assert.ok(away.some(p=>p[3]===1),'Erased is still reachable by detour')
+ assert.ok(away.some(p=>p[3]===3),'the other veil is unaffected')
+ // The rung is state, not a constant. At the page turn the Author rewrites the
+ // correspondence under a party that is already walking into formation.
+ const last=L.begin(9)
+ assert.equal(last.rung,3)
+ assert.deepEqual(L.counterpart(last,[2,4,2,2],3),[4,2,2,3])
+ last.hp=last.max/2+1
+ L.cast(last,0,'Ray · Hand')
+ assert.ok(last.shift)
+ L.commit(last,0)
+ assert.equal(last.rung,4)
+ assert.ok(last.seal)
+ assert.match(last.log.join(' '),/no longer agree/)
+ assert.deepEqual(L.counterpart(last,[2,4,2,2],3),[2,2,2,3])
+ assert.deepEqual(L.counterpart(last,[2,4,2,2],1),[4,2,2,1])
+ // Alignment means one point of the manifold, not one pair of coordinates.
+ assert.ok(L.aligned(orth,[3,3,1,2],[4,3,1,1]))
+ assert.ok(!L.aligned(orth,[3,3,1,2],[3,3,1,1]))
+ assert.ok(L.aligned(first,[2,2,2,2],[2,2,2,3]))
 })
 test('opposite vectors have the same span and cannot earn a second direction',()=>{
  const g=L.begin(7)
@@ -792,6 +919,79 @@ test('A virtue ends with the expedition and leaves nothing behind',()=>{
  const home=g.roster.find(t=>t.id===h.id)
  assert.equal(home.response,null)
  assert.equal(home.affliction,undefined,'no Chapel bill for holding')
+})
+// The Cathedral asks faculty.virtue the same question the Academy does, with its
+// own ruler. These tests exist mostly to pin the ruler: the chapter measures
+// "within 2" as squared distance through a lattice, and a buried companion has
+// to drop out of the rank while still counting as down.
+test('The Cathedral names a virtue by the same order, measured its own way',()=>{
+ const g=C.begin(1);C.enter(g,'porch')
+ const [elian,ivo,ysra]=g.team
+ // Everyone starts inside 2 of everyone else, so a clean break is already held.
+ assert.equal(C.tempered(g,elian),'Focused')
+ elian.hp=Math.floor(elian.max/2)
+ assert.equal(C.tempered(g,elian),'Stalwart','own wounds outrank a clean break')
+ ivo.hp=0
+ assert.equal(C.tempered(g,elian),'Courageous','a companion down outranks both')
+ // Two must still be STANDING. Ivo is down, so Ysra and Maud are the rank —
+ // send Ysra to the far corner of the Crown and it is a rank of one.
+ ysra.p=[5,5,3]
+ assert.equal(C.tempered(g,elian),null,'a buried companion cannot hold a rank')
+ assert.equal(C.tempered(g,ivo),null,'and the fallen earn nothing')
+})
+// Everyone begins on the floor the first bell marks, so stepping the party up to
+// the Nave lets a round resolve without a volley. The break is the only event.
+const quiet=g=>{for(const h of g.team)h.p=[h.p[0],h.p[1],2]}
+test('Taking hold in the Cathedral keeps the step and the starting guard',()=>{
+ const g=C.begin(1);C.enter(g,'porch')
+ quiet(g)
+ const h=g.team[0];h.strain=6
+ C.commit(g,null)
+ assert.equal(h.response,'Focused')
+ assert.equal(h.shaken,false,'holding is not breaking')
+ assert.equal(C.steps(h),2)
+ assert.equal(h.strain,0,'the strain still clears')
+ // Focused rallies the rank, not the scholar who held it.
+ assert.equal(h.guard,0)
+ assert.deepEqual(g.team.slice(1).map(t=>t.guard),[1,1,1])
+})
+test('Breaking alone in the Cathedral still costs the step and the guard',()=>{
+ const g=C.begin(0);C.enter(g,'porch')
+ quiet(g)
+ const h=g.team[0];h.p=[5,5,2];h.strain=6
+ C.commit(g,null)
+ assert.equal(h.response,null)
+ assert.equal(h.shaken,true)
+ assert.equal(C.steps(h),1)
+ assert.equal(h.guard,0,'difficulty 0 hands out two free guard, and a break takes them')
+ assert.equal(g.team[1].guard,2,'which the rest of the party keeps')
+ assert.equal(h.strain,0)
+})
+test('A Cathedral virtue outlasts the chamber, stops the strain and is not inherited',()=>{
+ const g=C.begin(1);C.enter(g,'porch')
+ const h=g.team[0]
+ h.strain=6
+ // Left standing in the bell's mark. The volley that lands the hold is the same
+ // one the hold has to survive: 4 damage off 16 is not yet half.
+ C.commit(g,null)
+ assert.equal(h.response,'Focused')
+ assert.equal(h.hp,12)
+ assert.equal(h.strain,0)
+ // A second bell wounds a held scholar without straining them.
+ C.commit(g,null)
+ assert.equal(h.hp,8)
+ assert.equal(h.strain,0,'a scholar who holds takes no further strain')
+ assert.equal(g.team[1].strain,2,'while the rest of the party keeps accruing it')
+ // Clear the chamber and carry the virtue through the door.
+ g.enemies[0].hp=0;C.commit(g,null)
+ assert.equal(g.page,'clear')
+ C.advance(g);C.enter(g,'pipes')
+ assert.equal(h.response,'Focused','a virtue lasts the descent')
+ // A successor arrives whole, and that includes arriving without a virtue.
+ const band=F.company()
+ band.crew[0]={...band.crew[0],name:'Mira Vale'}
+ F.join(g,band)
+ assert.equal(g.team[0].response,undefined,'nobody inherits a rank they never stood in')
 })
 test('Cathedral checkpoints preserve graves, successor identity and surviving scars',()=>{
  const g=C.begin(1);F.join(g,F.company());C.enter(g,'porch')

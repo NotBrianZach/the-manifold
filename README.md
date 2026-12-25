@@ -4,7 +4,7 @@ A turn-based tactical RPG about geometry. In Chapter I, *The Ruined Academy*, fo
 
 In Chapter II, *The Inverted Cathedral*, the scholars learn to climb through open air. Dodge planes of falling stone, cross spherical shells, and enclose the Architect of Graves inside a tetrahedron.
 
-In Chapter III, *The Unwritten Library*, every room has a neighbor in a fourth direction. Cross the veil, turn a column of enemies into a line across worlds, and trap the Author inside a four-dimensional simplex.
+In Chapter III, *The Unwritten Library*, every room is a chart of the same place, and the veil between two rooms is a map rather than a step sideways. Learn what each crossing does to your coordinates, turn a column of enemies into a line across worlds, and trap the Author inside a four-dimensional simplex.
 
 ![The scholars approach the Academy](game/descent.png)
 
@@ -34,7 +34,7 @@ Open [localhost:8000](http://localhost:8000). The game uses native JavaScript mo
 
 - **Learn to play** (or **Replay first steps**) walks you through two short fights. Follow the glowing outline. Both lessons leave campaign saves untouched.
 - **Field study** teaches the Triangle and Compass openings.
-- **Practice encounters** lets you face any of the eleven encounters with all twelve advanced techniques. Try building mirror pairs against the Prior or a zero-sum chord against the Cantatrix.
+- **Practice encounters** lets you face any of the eleven encounters with all twelve advanced techniques. Try building mirror pairs against the Prior or a zero-sum chord against the Cantatrix. The Prior’s axis alternates between a row and a column, so a formation that answers one usually fails the next; four scholars on the corners of a rectangle centred on the crossing are paired across both at once.
 - **I · The Ruined Academy** starts a persistent campaign. Bring home a research folio and bind a chart to open the Rector’s door.
 
 Select a scholar with 1–4. Move up to two orthogonal steps and use one technique, in either order. Use Escape to undo a choice, Space to toggle the forecast, and Commit to finish the activation. The Field book explains enemy patterns and constructions.
@@ -54,6 +54,8 @@ A break is not always a ruin. When strain reaches six, the game looks at where e
 Which virtue arrives is decided by the moment, never by a roll. A companion already down makes it **Courageous** — three steps instead of two, and healing from others arrives whole. Otherwise, being at half health or below makes it **Stalwart** — 2 extra guard at reveal, and Brace gives 1 more. A clean break makes it **Focused**, which grants 1 guard at reveal to every companion within 2.
 
 A virtue lasts the expedition and costs nothing, but it is not a cure. An affliction carried in from an earlier week still bites, and still costs 3 silver at the Chapel. The scholar who breaks alone chooses between Detachment and Fixation exactly as before.
+
+The Cathedral closes ranks by the same rule, read with its own ruler. A break there costs a step and the starting guard rather than an affliction, so taking hold is what keeps them; the chapter measures “within 2” as the squared distance it already uses for Shelter and Hammer, through a lattice where a climb is a step like any other. There is no choice to make and no prompt — the bell rings, the cathedral looks at who is still standing, and the scholar holds or does not. A scholar who holds takes no further strain for the rest of the descent, and a virtue earned in a chamber you then retry is not kept, because Retry returns the party as it entered.
 
 For a new Cathedral or Library run, turn on **Mortal company** before starting to make deaths permanent within that chapter. There is no rescue round in this mode. Choose one of two successors for each empty chair. Damage on three occasions leaves a lasting affliction. Retrying preserves wounds, deaths and new appointments. Existing saves keep their original rules.
 
@@ -77,6 +79,19 @@ The ten encounters introduce one idea at a time. Beginning with the fourth, use 
 
 Each position is a one-based vector (column, row, floor, room). The final board has 5 × 5 × 3 × 3 positions. The boards share a camera and floor selection. The all-floors view shows every slice at once. A quarter turn in the floor–room plane can bring three enemy parts into alignment for Transversal. At the seal, the Witness holds the fifth corner. Any full-dimensional simplex with the seal strictly inside succeeds.
 
+### The correspondence
+
+A room is a chart, not a slice. Each one keeps its own column, row and floor, and a veil is how one room writes the other's squares. Deeper in the Library that writing is rewritten, and the rule in force is printed above the boards and explained under Field notes.
+
+| Leaves | Erased ↔ Written | Written ↔ Unwritten |
+| --- | --- | --- |
+| 1–3 | the same square | the same square |
+| 4–5 | columns reversed | the same square |
+| 6–7 | columns reversed | rows read as columns |
+| 8–10 | the floor leans into the column | rows read as columns |
+
+Three things follow, and the Library means all three. Distance is read from the room you stand in, so the same pair of squares can be within reach from one side of a veil and out of reach from the other. A hazard is written in one room and read in yours, so one line of attack falls on different columns in different rooms. And where a veil would send a square off the board there is no counterpart at all and no crossing: the hollow letter is missing, and you step to where the rooms still meet and cross from there.
+
 ## Development
 
 Use a recent Node.js release (22.18 or newer) for the tests and deterministic combat simulations.
@@ -95,7 +110,7 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 | `game/binding.css` | Chapter selection, route maps and journal styling |
 | `game/library.js` | Chapter III moves, encounters, spatial techniques and suggested actions |
 | `game/atlas.js` | Synchronized room views, previews, lessons and chapter saves |
-| `game/space.js` | Shared n-dimensional lattice, vector operations, affine rank and simplex containment |
+| `game/space.js` | Shared n-dimensional lattice, charts and transition maps, vector operations, affine rank and simplex containment |
 | `game/lessons.js` | Guided combat using the Academy rules |
 | `game/cathedral.js` | Chapter II encounters, party, checkpoint and turn rules |
 | `game/tower.js` | Chapter II interface, input and saves |

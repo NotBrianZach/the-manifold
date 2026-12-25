@@ -1,4 +1,4 @@
-import {applicant,spirit,scar,brace,virtues} from './faculty.js'
+import {applicant,spirit,scar,brace,virtues,virtue} from './faculty.js'
 import {advance,migrate,prepare,techniques} from './disciplines.js'
 import {extraRooms,visitors,trials,rooted,pattern,health} from './encounters.js'
 import * as V from './space.js'
@@ -88,14 +88,16 @@ export const stricken=(g,h,n)=>{if(h.hp<=0||h.response)return;h.strain=Math.min(
 // moments can move a piece. If a future chapter lets enemies act mid-prompt,
 // cache this on the prompt instead.
 //
-// The order of the three is the order of urgency, not of value: a companion
-// already down outranks your own wounds, and both outrank a clean break.
+// Which of the three it is comes from faculty.virtue, which the Cathedral asks
+// too. Only the measuring is the Academy's: a carried scholar is as good as down
+// for this purpose, which is a fact about `out` that no other chapter has.
 export function tempered(g,h){
  if(!h||h.hp<=0)return null
- if(living(g).filter(t=>t!==h&&dist(t.p,h.p)<=2).length<2)return null
- if(g.team.some(t=>!t.hp||t.out))return 'Courageous'
- if(h.hp*2<=h.max)return 'Stalwart'
- return 'Focused'
+ return virtue({
+  ranked:living(g).filter(t=>t!==h&&dist(t.p,h.p)<=2).length>=2,
+  fallen:g.team.some(t=>!t.hp||t.out),
+  hurt:h.hp*2<=h.max
+ })
 }
 export const guard=(h,n)=>h.guard=Math.min(6,h.guard+n)
 const near=(g,h)=>living(g).some(t=>t!==h&&dist(t.p,h.p)<=2)

@@ -34,7 +34,11 @@ export const alive=g=>g.team.filter(h=>h.hp>0)
 export const foes=g=>g.enemies.filter(e=>e.hp>0)
 export const units=g=>[...alive(g),...foes(g)]
 export const at=(g,p)=>units(g).find(t=>same(t.p,p))
-export const moves=(g,h)=>h.walked||h.done||!h.hp?[]:space.reach(h.p,h.shaken?1:2,p=>!!at(g,p))
+// A break costs a step, holding buys one. Three steps is worth more here than it
+// is in the Academy, because a climb costs a step like any other move, so
+// Courageous is the one virtue that changes which floors you can reach.
+export const steps=h=>h.shaken?1:h.response==='Courageous'?3:2
+export const moves=(g,h)=>h.walked||h.done||!h.hp?[]:space.reach(h.p,steps(h),p=>!!at(g,p))
 export function suggestion(g,h){
  const options=moves(g,h)
  if(g.id==='porch'&&g.round===1&&h.p[2]===1)
@@ -45,7 +49,7 @@ export function suggestion(g,h){
   .sort((a,b)=>distance(a)-distance(b))[0]
 }
 export function begin(level=1,party){
- const team=roles.map((role,k)=>({k,role,likeness:party?.[k]?.likeness??null,name:party?.[k]?.name||['Elian','Ivo','Ysra','Maud'][k],max:max[k],hp:max[k],strain:0,guard:0}))
+ const team=roles.map((role,k)=>({k,role,likeness:party?.[k]?.likeness??null,name:party?.[k]?.name||['Elian','Ivo','Ysra','Maud'][k],max:max[k],hp:max[k],strain:0,guard:0,response:null}))
  return {version:1,level,team,page:'map',stage:0,clears:[],rounds:0,salves:2,boon:'',log:[]}
 }
 function log(g,s){g.log.unshift(s);g.log=g.log.slice(0,40)}
@@ -105,12 +109,50 @@ function fixed(g,e){
   return [axial(i,v),g.opened?7:4,['Column '+v,'Row '+v,floors[v]][i]+' · judgment']}
  }
 }
+// The Cathedral's reading of a closed rank. Same question as the Academy's, same
+// answer table in faculty.virtue, different ruler: "within 2" here is the squared
+// distance every other Cathedral rule already means by it — Shelter, Hammer and
+// Orbit all measure with `sq` — rather than the step count, which would have to
+// price a climb and would make a rank mean something different from standing
+// near someone.
+//
+// Safe to read at reveal instead of at the bell that caused the break. Nothing
+// between a wound and the next reveal moves a scholar, so this sees exactly the
+// shape the bell left behind. A companion killed by that same bell is already
+// buried by then, which is why it reports Courageous — and is also why they no
+// longer count toward the two who must still be standing.
+export function tempered(g,h){
+ if(!h?.hp||h.response)return null
+ return F.virtue({
+  ranked:alive(g).filter(t=>t!==h&&sq(t.p,h.p)<=4).length>=2,
+  fallen:g.team.some(t=>!t.hp),
+  hurt:h.hp*2<=h.max
+ })
+}
 function reveal(g){
+ const fallen=g.team.some(t=>!t.hp)
  for(const h of alive(g)){
   h.walked=false;h.acted=false;h.done=false;h.guard=(g.level===0?2:0)+(g.boon==='iron'?1:0)
-  if(g.band)F.spirit(h,g.round,g.team.some(t=>!t.hp))
-  h.shaken=h.strain>=6
-  if(h.shaken){h.strain=0;h.guard=0;log(g,h.name+' breaks. Only one step this round.')}
+  h.shaken=false
+  if(h.strain<6)continue
+  const held=tempered(g,h)
+  h.strain=0
+  if(held){h.response=held;log(g,h.name+' holds · '+held+'.')}
+  else{h.shaken=true;log(g,h.name+' breaks. Only one step this round.')}
+ }
+ // Three passes, because each one can undo the last and the order is the ruling.
+ // Focused hands guard to someone else, so it cannot run in the loop above or it
+ // would reach a companion whose own reveal has not reset their guard yet. Then
+ // traits and afflictions, last as in the Academy, so Despair still empties a
+ // Stalwart scholar. Then the break, which takes starting guard absolutely —
+ // including guard a companion's Focused would have given it.
+ for(const h of alive(g)){
+  if(h.response==='Stalwart')guard(h,2)
+  if(h.response==='Focused')for(const t of alive(g))if(t!==h&&sq(t.p,h.p)<=4)guard(t,1)
+ }
+ for(const h of alive(g)){
+  if(g.band)F.spirit(h,g.round,fallen)
+  if(h.shaken)h.guard=0
  }
  for(const e of foes(g)){
   const [tiles,dmg,label]=fixed(g,e)
@@ -144,7 +186,11 @@ function strike(g,e,n){
 }
 function wound(g,h,n){
  const block=Math.min(n,h.guard);h.guard-=block;n-=block
- if(n){h.hp=Math.max(0,h.hp-n);F.hurt(g,h);if(!h.hp)F.bury(g,h,chambers[g.id][0]);h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
+ // A scholar who has taken hold stops accruing strain for the rest of the
+ // descent, exactly as engine.stricken refuses to add any once a response is
+ // set. Without this a virtue would just postpone the next break, and the
+ // reward for arranging a rank would last one volley.
+ if(n){h.hp=Math.max(0,h.hp-n);F.hurt(g,h);if(!h.hp)F.bury(g,h,chambers[g.id][0]);if(!h.response)h.strain++;log(g,h.name+' −'+n+' HP'+(h.hp?'':' · fallen'))}
 }
 export function surround(g){
  const boss=foes(g).find(e=>e.type===5)
