@@ -235,7 +235,9 @@ function hit(g,t,n,src,kind='direct',bite=false){
  }
  g.stats.loss[src.name]=(g.stats.loss[src.name]||0)+n
  if(n&&t.tally)t.tally.wounds++
- if(kind==='echo'&&n){stricken(g,t,1);g.stats.echoes++;if(src?.tally)src.tally.echoes++}
+ // Counted on the scholar it struck. The floor rings on nobody's behalf, so an
+ // echo's source never has a tally.
+ if(kind==='echo'&&n){stricken(g,t,1);g.stats.echoes++;if(t.tally)t.tally.echoes++}
  if(!t.hp){
   g.stats.falls++;t.cause=src.name;t.until=g.round+1;t.b=t.g=0
   living(g).forEach(h=>stricken(g,h,1))

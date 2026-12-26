@@ -55,8 +55,10 @@ export const library=[
  // Hard-won first: these need a whole campaign behind them.
  {name:'Chalk-handed',kind:'gift',note:'1 extra guard at reveal. Brace gives 1 more.',
   earn:t=>t.slain>=20,guard:()=>1,brace:1},
- {name:'Unbroken',kind:'gift',note:'2 extra guard at reveal while unhurt.',
-  earn:t=>t.trips>=4&&!t.broke&&!t.fell,guard:(round,fallen,hurt)=>hurt?0:2},
+ // First round only. Every round, the guard kept a scholar unhurt and so kept
+ // itself: it alone took a base party's Glass Cloister from 34 HP lost to 10.
+ {name:'Unbroken',kind:'gift',note:'2 extra guard on the first round while unhurt.',
+  earn:t=>t.trips>=4&&!t.broke&&!t.fell,guard:(round,fallen,hurt)=>round===1&&!hurt?2:0},
  {name:'Rector-felling',kind:'gift',note:'2 extra guard on the first round.',
   earn:t=>t.bosses>=1,guard:round=>round===1?2:0},
  {name:'Tempered',kind:'gift',note:'1 less strain from every source.',

@@ -1356,3 +1356,20 @@ test('Field study earns no quirk',()=>{
  const g=study();returnHome(g)
  assert(g.roster.every(h=>!h.quirks?.length&&!h.tally?.trips))
 })
+test('An echo is counted on the scholar it strikes, and four make them Gun-shy',()=>{
+ const g=fresh();depart(g);enter(g,'drill');reveal(g)
+ const h=g.team[0],other=g.team[1]
+ for(let i=0;i<4;i++){
+  Object.assign(h,{hp:h.max,guard:0});g.prompts=[]
+  g.old={cells:[h.p]};resolve(g)
+ }
+ assert.equal(h.tally.echoes,4)
+ assert.equal(other.tally.echoes,0,'only the one it struck')
+ assert(Q.find('Gun-shy').earn(h.tally))
+})
+test('Unbroken guards the first round only, and only the unhurt',()=>{
+ const h={quirks:['Unbroken']}
+ assert.equal(Q.sum(h,'guard',1,false,false),2)
+ assert.equal(Q.sum(h,'guard',2,false,false),0)
+ assert.equal(Q.sum(h,'guard',1,false,true),0)
+})

@@ -69,6 +69,14 @@ The Library has no roster at all; it rebuilds its party for every encounter. Its
 
 A margin belongs to the individual, not the chair. When a scholar dies their margin follows them into the Memorial — inscribed before burial, so a rank closed in the fight that killed them is still recorded — and their successor begins with an empty one.
 
+## Quirks
+
+A trait is given at the coach and never changes. A quirk is earned, and it does change the numbers. Every scholar keeps a record of their descents: rooms cleared, foes felled, wounds taken, breaks, falls and rescues. Quirks are read from that record, never rolled, so two scholars with the same record earn the same quirks.
+
+Each homecoming can add at most one **gift** ✚ and one **burden** ⛓, up to three of each. When several are due, the hardest-won is written first. Clear five rooms and a scholar may become *Quick-footed*, with an extra step. Come home from four descents without falling or breaking and they may be *Unbroken*, with 2 extra guard on the first round while unhurt. Break three times and they are *Flinching*, taking 1 more strain from every source.
+
+Quirks can shift guard, Brace, steps, damage taken, strain, healing, and the silver and folios a cleared room pays. They last for that scholar's life: the Chapel does not cure a burden, and a successor starts with a blank record. They appear beside the scholar on the roster; point at one to read its effect. Field study and practice encounters earn nothing, and quirks belong to the Academy alone.
+
 ## Closing ranks
 
 A break is not always a ruin. When strain reaches six, the game looks at where everyone is standing. With two standing companions within 2, the scholar can **take hold** instead, and no affliction follows.
@@ -122,9 +130,13 @@ Use a recent Node.js release (22.18 or newer) for the tests and deterministic co
 node --test test.mjs
 node balance.mjs
 FULL=1 LEVELS=0,1,2 ROOMS=mirror,choir,boss node balance.mjs
+QUIRKS=Unbroken+Thrift ROOMS=mirror node balance.mjs
+WEEKS=4 N=2 ROOMS=mirror node balance.mjs
 ```
 
 The Chapter I simulator tries four starting formations with a one-activation lookahead and a twelve-round limit. It reports average rounds, actions, HP lost, and clears. These are diagnostic comparisons, not estimates of human win rates.
+
+`QUIRKS` gives the whole party the named quirks and prints the rooms with and without them. `WEEKS` plays that many real descents first and uses whatever quirks each party earned, which is the fairer test: hand-picked sets may never occur together. `N` sets the number of trials, of which sixteen are distinct, and `FROM` picks the first, so a long run can be split across processes.
 
 | File | Purpose |
 | --- | --- |
@@ -142,6 +154,7 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 | `game/disciplines.js` | Training, mastery paths, and save migration |
 | `game/slots.js` | The three ledgers, their storage keys and the shelf digest |
 | `game/annals.js` | Per-scholar margins: the six beats and the four voices |
+| `game/quirks.js` | Gifts and burdens, and the record that earns them |
 | `game/main.js` | Board, menus, input, audio, and local saves |
 | `game/faculty.js` | Traits, afflictions, virtues, applicants and mortal companies |
 | `game/illuminations.js` | Command seals and projected geometry effects |
