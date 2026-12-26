@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as E from './game/engine.js'
+import {readFileSync} from 'node:fs'
+import * as Q from './game/quirks.js'
 const {enter,depart,commit,reveal,resolve,returnHome,fresh,legal,act,study,copy,footprint}=E
 function play(g,k,...list){
  const h=g.team[k]
@@ -1317,4 +1319,40 @@ test('The shelf opens the game, and choosing a ledger changes which save is live
  tap('burn:2')
  assert.equal(box['manifold.s3.cathedral.1'],undefined)
  assert.ok(box['manifold.chapter1.1'],'erasing one ledger spares its neighbours')
+})
+test('Quirks are earned from the record, one gift and one burden at a time',()=>{
+ const h={tally:{...Q.blank(),trips:1}}
+ assert.deepEqual(Q.record(h),[],'coming home once is not enough')
+ h.tally.slain=8
+ assert.deepEqual(Q.record(h),['Steady-handed'])
+ assert.deepEqual(Q.record(h),[],'the same record earns nothing twice')
+ h.tally={...Q.blank(),trips:4,rooms:12,slain:20,wounds:30,held:2,bosses:1}
+ for(let i=0;i<10;i++)Q.record(h)
+ assert.equal(Q.held(h).filter(q=>q.kind==='gift').length,Q.ROOM,'gifts stop at the ceiling')
+ assert.deepEqual(new Set(Q.library.map(q=>q.name)).size,Q.library.length,'names are the identity')
+})
+test('Every effect a quirk declares is read somewhere',()=>{
+ const declared=new Set(Q.library.flatMap(q=>Object.keys(q)).filter(k=>!['name','kind','note','earn'].includes(k)))
+ const source=['engine.js','faculty.js'].map(f=>readFileSync(new URL('./game/'+f,import.meta.url),'utf8')).join('')
+ for(const field of declared)assert(new RegExp("Q\\.sum\\(\\w+,'"+field+"'").test(source),field+' is declared and never read')
+})
+test('Purse and study quirks pay on a cleared room and never on an empty walk',()=>{
+ const bank=(quirks,wins,loot=2,papers=1)=>{
+  const g=fresh();g.roster[0].quirks=quirks;depart(g)
+  Object.assign(g,{wins,loot,papers});const silver=g.silver,folios=g.folios
+  returnHome(g);return [g.silver-silver,g.folios-folios]
+ }
+ assert.deepEqual(bank(['Thrift','Marginalian'],1),[3,2])
+ assert.deepEqual(bank(['Open-handed','Ink-stained'],1),[1,0])
+ assert.deepEqual(bank(['Open-handed','Ink-stained'],1,0,0),[0,0],'never below nothing')
+ assert.deepEqual(bank(['Thrift','Marginalian'],0,0,0),[0,0],'an empty walk mints nothing')
+})
+test('A campaign saved before quirks starts a record on its next descent',()=>{
+ const g=fresh();g.roster.forEach(h=>{delete h.tally;delete h.quirks})
+ depart(g);returnHome(g)
+ for(const h of g.roster.filter(h=>g.picked.includes(h.id)))assert.equal(h.tally.trips,1)
+})
+test('Field study earns no quirk',()=>{
+ const g=study();returnHome(g)
+ assert(g.roster.every(h=>!h.quirks?.length&&!h.tally?.trips))
 })
