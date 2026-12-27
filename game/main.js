@@ -9,6 +9,7 @@ import {cathedral} from './tower.js'
 import {model,drills,echo} from './lessons.js'
 import * as E from './engine.js'
 import * as S from './slots.js'
+import './startscreen.js'
 import * as A from './annals.js'
 const {classes,roles,rooms,variants,variantText,x,y,pts,coord,at,copy,foes,living,free,party,legal,intent,body}=E
 const app=document.querySelector('#app'),modal=document.querySelector('#modal'),note=document.querySelector('#notice')
@@ -60,37 +61,15 @@ function portrait(h){let i=h.art??h.k
  return `<span class="face" style="background-position:${i%4*100/3}% ${i>=4?100:0}%"></span>`}
 function hp(h){return `<div class="hp"><i style="width:${h.hp/h.max*100}%"></i></div>`}
 function strain(h){return `<div class="strain" title="Strain ${h.strain} / 6">${Array.from({length:6},(_,i)=>`<i class="${i<h.strain?'on':''}"></i>`).join('')}</div>`}
-const numerals=['I','II','III']
-// No clock is stored in a save older than the shelf, so an unstamped ledger says
-// nothing rather than claiming it was opened today.
-function ago(stamp){
- if(!stamp)return ''
- const days=Math.floor((Date.now()-stamp)/86400000)
- return days<=0?'Today':days===1?'Yesterday':days<30?days+' days ago':'Long ago'
+function saveRow(d){
+ return {open:'ledger:'+d.slot,erase:'wipe:'+d.slot,empty:d.empty,when:startScreen.when(d.stamp),
+  title:d.lines.map(l=>l.label).join(' · '),
+  detail:[d.scholars.join(', '),d.graves?d.graves+' lost':'',d.level!=null?levels[d.level]?.[0]:''].filter(Boolean).join(' · ')}
 }
-function ledger(d){
- const trail=d.lines.map(l=>l.label).join(' · ')
- const aside=[ago(d.stamp),d.level!=null?levels[d.level]?.[0]:''].filter(Boolean).join(' ✦ ')
- const face=d.lines.length?d.lines.at(-1).chapter:0
- const body=`${chapterMark(face)}<span><small>Ledger ${numerals[d.slot]}${aside?' <i>✦</i> '+aside:''}</small>`
-  +`<strong>${d.empty?'Begin a new campaign':trail}</strong>`
-  +`${d.empty?'<small class="roster">No scholars yet</small>':`<small class="roster">${d.scholars.join(', ')||'No roster'}${d.graves?' <i>†</i> '+d.graves+' lost':''}</small>`}`
-  +`</span><i aria-hidden="true">›</i>`
- return `<div class="ledgerRow">${btn('ledger:'+d.slot,body,'gateway ledger'+(d.empty?' vacant':''))}`
-  +`${d.empty?'':btn('wipe:'+d.slot,'Erase','wipe',false,'Erase ledger '+numerals[d.slot])}</div>`
-}
-// The shelf, which is where the game now begins. Three ledgers and nothing that
-// belongs to a particular party: the Chronicle and the Field book are the
-// reader's, so they stay reachable before one is chosen.
 function shelf(){
- return `<main class="frontispiece"><div class="corner">${tool('toggleSound',prefs.sound?'sound':'mute','Sound effects')+tool('settings','gear','Settings')}</div>
- <section class="inscription">
- <div class="finial" aria-hidden="true">${seal()}</div>
- <h1><small>The</small>Manifold</h1>
- <p class="epigraph">Four scholars came down to supper.<br>Someone had laid five places.</p>
- <nav class="gates" aria-label="Saved campaigns">${S.all().map(ledger).join('')}</nav>
- <nav class="margins">${btn('story:0',icon('book')+'Chronicle'+(tale.count>1?'<small class="pagesFound">'+tale.count+'</small>':''),'tome')+btn('book','Field book','tome')}</nav>
- ${blocked?'<small>Storage unavailable · keep this tab open</small>':''}</section></main>`
+ return startScreen({name:'The Manifold',lead:'A tactical RPG about geometry',attr:'data-a',
+  saves:S.all().map(saveRow),settings:'settings',guide:'book',
+  warning:blocked?'This browser is not storing progress. Keep this tab open.':''})
 }
 function title(){
  const gates=[['The Ruined Academy',saved?'resume':'new',saved?'Continue · Week '+saved.week:'Begin the expedition'],['The Inverted Cathedral','cathedral','The second plate'],['The Unwritten Library','library3','The fifth chair']]
@@ -99,7 +78,7 @@ function title(){
  <div class="finial" aria-hidden="true">${seal()}</div>
  <h1><small>The</small>Manifold</h1>
  <p class="epigraph">Four scholars came down to supper.<br>Someone had laid five places.</p>
- <nav class="shelfmark">${btn('shelf','Ledger '+numerals[S.chosen()]+' · Change','mini')}</nav>
+ <nav class="shelfmark">${btn('shelf','Save '+(S.chosen()+1)+' · Saved games','mini')}</nav>
  <nav class="gates" aria-label="Chapters">${gates.map(([title,action,sub],i)=>btn(action,chapterMark(i)+`<span><small>Chapter ${['I','II','III'][i]} <i>✦</i> ${sub}</small><strong>${title}</strong></span><i aria-hidden="true">›</i>`,'gateway gate'+i)).join('')}</nav>
  <nav class="margins">${btn('lesson:0',icon('study')+(saved?'Replay first steps':'Learn to play'),'tome')+btn('story:0',icon('book')+'Chronicle'+(tale.count>1?'<small class="pagesFound">'+tale.count+'</small>':''),'tome')+btn('book','Field book','tome')+btn('arena','Practice encounters','tome')}</nav>
  ${blocked?'<small>Storage unavailable · keep this tab open</small>':''}</section></main>`
@@ -555,13 +534,13 @@ function show(id,n){
  }
  modal.classList.toggle('trainingview',id==='training')
  if(id==='log')content='<h2>Expedition log</h2>'+g.log.map(m=>'<p>'+m+'</p>').join('')
- if(id==='settings')content=`<h2>Settings</h2>${Object.entries({music:'Music',sound:'Effects',motion:'Motion',flash:'Pulses',large:'Large text'}).map(([k,label])=>`<div class="line">${label}${btn('option:'+k,prefs[k]?'On':'Off','mini '+(prefs[k]?'active':''))}</div>`).join('')}<p>${blocked?'Saving is unavailable in this browser.':'Progress saves in this browser after each commitment.'}</p>${saved?btn('erase','New campaign','red'):''}`
+ if(id==='settings')content=`<h2>Settings</h2>${Object.entries({music:'Music',sound:'Effects',motion:'Motion',flash:'Pulses',large:'Large text'}).map(([k,label])=>`<div class="line">${label}${btn('option:'+k,prefs[k]?'On':'Off','mini '+(prefs[k]?'active':''))}</div>`).join('')}<p>${blocked?'Saving is unavailable in this browser.':'Progress saves in this browser after each commitment.'}</p>${onShelf?'':(saved?btn('erase','New campaign','red'):'')+btn('shelf','Saved games')}`
  if(id==='erase')content='<h2>Start over?</h2><p>This replaces your local campaign, including its roster and memorial.</p>'+btn('new','Replace campaign','gold')
  if(id==='wipe'){
   const d=S.digest(n)
-  content=`<h2>Erase ledger ${numerals[n]}?</h2><p>All three chapters of this campaign go, including its roster and memorial${d.graves?' and the '+d.graves+' already lost':''}. The Chronicle keeps the pages you found.</p>`
+  content=`<h2>Erase save ${n+1}?</h2><p>All three chapters of this campaign go, including its roster and memorial${d.graves?' and the '+d.graves+' already lost':''}. The Chronicle keeps the pages you found.</p>`
    +`<p class="muted">${d.scholars.join(', ')||'No roster'}${d.lines.length?' · '+d.lines.map(l=>l.label).join(' · '):''}</p>`
-   +btn('burn:'+n,'Erase ledger '+numerals[n],'red')
+   +btn('close','Cancel')+btn('burn:'+n,'Erase','red')
  }
  if(id==='pass')content='<h2>End the round?</h2><p>Skip all remaining activations and discard any uncommitted plans.</p>'+btn('confirmPass','Resolve round','gold')
  if(id==='retreat')content=`<h2>Withdraw?</h2><p>${g.stock?'Spend a ration and keep '+Math.floor(g.loot/2)+' silver and '+Math.floor(g.papers/2)+' folios.':'Leave all silver and folios behind.'} Fallen scholars without an adjacent standing companion will die. ${g.team.filter(t=>body(t)&&!living(g).some(u=>E.dist(u.p,t.p)===1)).map(t=>t.name+' will die.').join(' ')} Uncommitted plans are discarded.</p>${btn('flee','Withdraw','gold')}`
