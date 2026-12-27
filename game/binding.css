@@ -27,23 +27,9 @@ button.gateway:hover:not(:disabled),.gateway:focus-visible,.aList button:hover:n
 .gateway:hover .chapterMark,.gateway:focus-visible .chapterMark{transform:scale(1.13)}
 .gateway:hover>i,.gateway:focus-visible>i{transform:translateX(7px)}
 .gate1 .chapterMark{color:#a5d4ce}.gate2 .chapterMark{color:#b7c9ed}
-/* The shelf. A ledger row is the chapter gateway with a third line for the
-   roster and an erase control that must sit outside the button, because a
-   button cannot contain another one. */
 .shelfmark{margin:0 auto 1vh}
 .shelfmark .mini{background:none;border:0;color:var(--gold);letter-spacing:.14em;text-transform:uppercase;font-size:.72rem}
 .shelfmark .mini:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
-.ledgerRow{position:relative}
-.ledger strong{font-size:clamp(19px,1.85vw,27px)}
-.ledger .roster{display:block;margin-top:2px;color:#cbbda1;letter-spacing:.07em;font-size:.69rem;text-transform:none}
-.ledger .roster i{font-style:normal;color:var(--gold)}
-.ledger.vacant strong{color:#bdae93;font-style:italic}
-.ledger.vacant .chapterMark{opacity:.3}
-/* Clear of the gateway's chevron, which owns the last 5% column plus the 5%
-   padding and gap beyond it. */
-button.wipe{position:absolute;right:15%;top:50%;transform:translateY(-50%);background:none;border:1px solid var(--filigree);border-radius:3px;color:#d8a79a;font:normal .66rem/1 Text;letter-spacing:.14em;text-transform:uppercase;padding:5px 8px;opacity:.5;transition:opacity .18s,color .18s}
-.ledgerRow:hover button.wipe,button.wipe:focus-visible{opacity:1}
-button.wipe:hover{color:#fff;background:#7d2a1e99;border-color:#c86b55}
 .margins{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:2vh}
 button.tome{font:1.28rem Book;min-height:35px;color:#d1c8b5;padding:6px}
 button.tome:nth-child(-n+2){color:#ffdb9e;font-size:1.47rem}
@@ -135,3 +121,5 @@ dialog#modal.readingDesk{width:min(94vw,680px);padding:12px;background:#0a171a}
 .bookmarks .mini.active{border-color:var(--leaf);background:#c69d5124}
 .pagesFound{color:var(--leaf);font-size:.8rem;border:1px solid var(--filigree);border-radius:50%;min-width:22px;line-height:20px}
 @media(max-width:460px){.margins{gap:0}.margins .tome{gap:5px}.bookmarks{gap:0}.bookmarks .mini{padding:4px 6px;font-size:.8rem}}
+/* The start screen. Its layout is in startscreen.css, shared with the other games. */
+.ss{--ss-panel:#08171cf0;--ss-edge:var(--edge);--ss-accent:var(--gold);--ss-dim:var(--dim);--ss-text:var(--cream);--ss-display:Book,Georgia,serif;--ss-body:Text,sans-serif}

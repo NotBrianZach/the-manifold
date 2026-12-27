@@ -28,15 +28,17 @@ On NixOS, you can run the same server without installing Python globally.
 nix shell nixpkgs#python3 -c python3 -m http.server 8000 --bind 127.0.0.1 --directory game
 ```
 
-Open [localhost:8000](http://localhost:8000). The game uses native JavaScript modules. There is no build or dependency installation. Campaign progress lives in the browser for that origin, in three independent ledgers.
+Open [localhost:8000](http://localhost:8000). The game uses native JavaScript modules. There is no build or dependency installation. Campaign progress lives in the browser for that origin, in three separate saves.
 
-## The shelf
+## Start screen
 
-The game opens on three ledgers. Each is a separate campaign holding its own Academy, Cathedral and Library saves, and each shows what is in it: the week or the chapter reached, the standing roster, and how many scholars it has buried. Choose one to see the chapters. **Change** returns to the shelf.
+The game opens on three saves, with Settings and the game guide below them. Each save is a separate campaign with its own Academy, Cathedral and Library, and its row shows the week or chapter reached, the standing roster and how many scholars it has buried. Choose one to see the chapters. **Saved games** returns here from the chapter list or from Settings.
 
-A campaign saved before the shelf existed is simply Ledger I, in the week you left it — the first ledger keeps the original storage keys, so there is no migration to go wrong.
+A campaign saved before there were three is Save 1, in the week you left it. It keeps the original storage keys, so nothing has to be moved.
 
-**Erase** clears all three chapters of one ledger and nothing else. The Chronicle is not part of a ledger: pages belong to the reader rather than to any one party, so they survive an erasure and accumulate across all three.
+**Erase** clears all three chapters of one save and nothing else. The Chronicle is shared by all three, so its pages survive.
+
+`game/startscreen.js` and `game/startscreen.css` are the same files in every game on aireadalong.com/games. Change them in all of them together. This game's colours for it are in `game/binding.css`.
 
 ## First expedition
 
@@ -155,7 +157,7 @@ After changing any script or stylesheet in `game/`, run `node release.mjs`. It m
 | `game/engine.js` | Combat state, movement, geometry, turn resolution, and expeditions |
 | `game/encounters.js` | Enemy patterns, boss phases, and difficulty |
 | `game/disciplines.js` | Training, mastery paths, and save migration |
-| `game/slots.js` | The three ledgers, their storage keys and the shelf digest |
+| `game/slots.js` | The three saves, their storage keys and the summary of each |
 | `game/annals.js` | Per-scholar margins: the six beats and the four voices |
 | `game/quirks.js` | Gifts and burdens, and the record that earns them |
 | `game/main.js` | Board, menus, input, audio, and local saves |
