@@ -1301,11 +1301,13 @@ test('The shelf opens the game, and choosing a ledger changes which save is live
  const tap=a=>taps['doc:click']({target:{closest:()=>({dataset:{a},disabled:false})}})
 
  assert.equal((app.innerHTML.match(/data-a="ledger:/g)||[]).length,3,'the game opens on the shelf')
- assert.match(app.innerHTML,/Ledger I[\s\S]*?Week 6/,'a pre-shelf save is simply ledger I')
+ assert.match(app.innerHTML,/Save 1[\s\S]*?Week 6/,'a pre-shelf save is simply save 1')
  assert.match(app.innerHTML,/Elian, Ivo/)
  assert.match(app.innerHTML,/1 lost/,'and its memorial is counted')
- assert.match(app.innerHTML,/Ledger III[\s\S]*?1 chamber/)
+ assert.match(app.innerHTML,/Save 3[\s\S]*?1 chamber/)
  assert.equal((app.innerHTML.match(/data-a="wipe:/g)||[]).length,2,'an empty ledger has nothing to erase')
+ assert.match(app.innerHTML,/data-a="settings"/)
+ assert.match(app.innerHTML,/data-a="book">Game guide</,'the guide is reachable before a save is chosen')
  assert.ok(!/data-a="cathedral"/.test(app.innerHTML),'no chapter is reachable before a ledger is chosen')
 
  tap('ledger:2')
@@ -1315,7 +1317,7 @@ test('The shelf opens the game, and choosing a ledger changes which save is live
  assert.match(app.innerHTML,/Continue · Week 6/,'and ledger I still has its week')
 
  tap('shelf');tap('wipe:2')
- assert.match(modal.innerHTML,/Erase ledger III\?/)
+ assert.match(modal.innerHTML,/Erase save 3\?/)
  tap('burn:2')
  assert.equal(box['manifold.s3.cathedral.1'],undefined)
  assert.ok(box['manifold.chapter1.1'],'erasing one ledger spares its neighbours')
