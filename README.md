@@ -71,9 +71,9 @@ A margin belongs to the individual, not the chair. When a scholar dies their mar
 
 ## Quirks
 
-A trait is given at the coach and never changes. A quirk is earned, and it does change the numbers. Every scholar keeps a record of their descents: rooms cleared, foes felled, wounds taken, breaks, falls and rescues. Quirks are read from that record, never rolled, so two scholars with the same record earn the same quirks.
+A trait is given at the coach and never changes. A quirk is earned, and it does change the numbers. Every scholar keeps a record of their descents: foes felled, wounds taken, breaks, falls, rescues and the work of their own discipline. Quirks are read from that record, never rolled, so two scholars with the same record earn the same quirks.
 
-Each homecoming can add at most one **gift** ✚ and one **burden** ⛓, up to three of each. When several are due, the hardest-won is written first. Clear five rooms and a scholar may become *Quick-footed*, with an extra step. Come home from four descents without falling or breaking and they may be *Unbroken*, with 2 extra guard on the first round while unhurt. Break three times and they are *Flinching*, taking 1 more strain from every source.
+Each homecoming can add at most one **gift** ✚ and one **burden** ⛓, up to three of each. When several are due, the hardest-won is written first. A Surveyor whose constructions keep catching foes becomes a *Marginalian* and banks an extra folio. A Penitent who takes blows under a Vow is *Late-waking*, a Fencer who lands ripostes is *Quick-footed*, and a Physician who heals others is *Lamp-tending*. Take ten wounds over four descents without falling or breaking and a scholar may be *Unbroken*, with 2 extra guard on the first round while unhurt. Break three times and they are *Flinching*, taking 1 more strain from every source.
 
 Quirks can shift guard, Brace, steps, damage taken, strain, healing, and the silver and folios a cleared room pays. They last for that scholar's life: the Chapel does not cure a burden, and a successor starts with a blank record. They appear beside the scholar on the roster; point at one to read its effect. Field study and practice encounters earn nothing, and quirks belong to the Academy alone.
 
@@ -138,8 +138,11 @@ The Chapter I simulator tries four starting formations with a one-activation loo
 
 `QUIRKS` gives the whole party the named quirks and prints the rooms with and without them. `WEEKS` plays that many real descents first and uses whatever quirks each party earned, which is the fairer test: hand-picked sets may never occur together. `N` sets the number of trials, of which sixteen are distinct, and `FROM` picks the first, so a long run can be split across processes.
 
+After changing any script or stylesheet in `game/`, run `node release.mjs`. It moves every `?v=` reference to the next version so returning players never load a mix of old and new files. The tests fail if you forget.
+
 | File | Purpose |
 | --- | --- |
+| `release.mjs` | Moves the cache version and records what it contains |
 | `game/chronicle.js` | Shared story pages, chapter emblems, journal and ending choice |
 | `game/binding.css` | Chapter selection, route maps and journal styling |
 | `game/library.js` | Chapter III moves, encounters, spatial techniques and suggested actions |

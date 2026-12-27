@@ -17,9 +17,9 @@
 //
 // ── The tally ─────────────────────────────────────────────────────────────
 //
-// engine.js maintains `h.tally` at three existing seams (hit, stricken,
-// returnHome) and nowhere else. Adding a counter means adding it there; do not
-// grow a fourth write site, because the whole reason these predicates are
+// engine.js maintains `h.tally` at four seams (hit, stricken, act, returnHome)
+// and nowhere else. Adding a counter means adding it there; do not grow a fifth
+// write site, because the whole reason these predicates are
 // trustworthy is that the numbers behind them come from one place.
 //
 // ── One per return, and a ceiling ─────────────────────────────────────────
@@ -58,7 +58,7 @@ export const library=[
  // First round only. Every round, the guard kept a scholar unhurt and so kept
  // itself: it alone took a base party's Glass Cloister from 34 HP lost to 10.
  {name:'Unbroken',kind:'gift',note:'2 extra guard on the first round while unhurt.',
-  earn:t=>t.trips>=4&&!t.broke&&!t.fell,guard:(round,fallen,hurt)=>round===1&&!hurt?2:0},
+  earn:t=>t.trips>=4&&t.wounds>=10&&!t.broke&&!t.fell,guard:(round,fallen,hurt)=>round===1&&!hurt?2:0},
  {name:'Rector-felling',kind:'gift',note:'2 extra guard on the first round.',
   earn:t=>t.bosses>=1,guard:round=>round===1?2:0},
  {name:'Tempered',kind:'gift',note:'1 less strain from every source.',
@@ -69,22 +69,27 @@ export const library=[
   earn:t=>t.carried>=2,guard:(round,fallen)=>fallen?2:0},
  {name:'Scar-read',kind:'gift',note:'1 damage turned aside.',
   earn:t=>t.wounds>=30,ward:1},
+ // One for each discipline's own work: blows taken under a Vow, foes caught in
+ // constructions, ripostes landed, HP given to others. These are what make a
+ // Penitent and a Physician come home different from the same descent.
  {name:'Late-waking',kind:'gift',note:'1 extra guard from round three onward.',
-  earn:t=>t.rooms>=12,guard:round=>round>=3?1:0},
+  earn:t=>t.shielded>=4,guard:round=>round>=3?1:0},
  {name:'Marginalian',kind:'gift',note:'1 extra folio banked.',
-  earn:t=>t.rooms>=8,study:1},
- {name:'Thrift',kind:'gift',note:'1 extra silver banked.',
-  earn:t=>t.trips>=3,purse:1},
+  earn:t=>t.drawn>=24,study:1},
+ {name:'Quick-footed',kind:'gift',note:'1 extra step.',
+  earn:t=>t.answered>=4,steps:1},
+ {name:'Lamp-tending',kind:'gift',note:'1 extra guard on even rounds.',
+  earn:t=>t.mended>=20,guard:round=>round%2===0?1:0},
  {name:'Steady-handed',kind:'gift',note:'Brace gives 1 more.',
   earn:t=>t.slain>=8,brace:1},
- {name:'Quick-footed',kind:'gift',note:'1 extra step.',
-  earn:t=>t.rooms>=5,steps:1},
- {name:'Well-slept',kind:'gift',note:'2 more HP regained at home.',
-  earn:t=>t.trips>=2&&!t.fell,rest:2},
- {name:'Lamp-tending',kind:'gift',note:'1 extra guard on even rounds.',
-  earn:t=>t.trips>=2,guard:round=>round%2===0?1:0},
  {name:'Steeled',kind:'gift',note:'1 extra guard while at half health or below.',
-  earn:t=>t.wounds>=12,guard:(round,fallen,hurt)=>hurt?1:0},
+  earn:t=>t.wounds>=10,guard:(round,fallen,hurt)=>hurt?1:0},
+ // Whole-party facts last. Everyone shares them, so when they came first they
+ // filled every scholar's three places with the same names.
+ {name:'Thrift',kind:'gift',note:'1 extra silver banked.',
+  earn:t=>t.trips>=5,purse:1},
+ {name:'Well-slept',kind:'gift',note:'2 more HP regained at home.',
+  earn:t=>t.trips>=3&&!t.fell,rest:2},
  // No flat +1 guard for simply having come home. Everyone would hold it by
  // week two, and annals.js measured what that does to the long rooms.
 
@@ -122,7 +127,9 @@ export const library=[
 ]
 
 export const find=name=>library.find(q=>q.name===name)
-export const blank=()=>({trips:0,rooms:0,slain:0,wounds:0,strained:0,held:0,broke:0,fell:0,saved:0,carried:0,bosses:0,retreats:0,echoes:0})
+export const blank=()=>({trips:0,rooms:0,slain:0,wounds:0,strained:0,held:0,broke:0,fell:0,saved:0,carried:0,bosses:0,retreats:0,echoes:0,drawn:0,shielded:0,answered:0,mended:0})
+// A record begun before a counter existed starts that counter at nothing.
+export const tally=h=>({...blank(),...h.tally})
 export const held=h=>(h.quirks||[]).map(find).filter(Boolean)
 const room=(h,kind)=>held(h).filter(q=>q.kind===kind).length<ROOM
 

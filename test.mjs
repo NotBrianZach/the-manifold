@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as E from './game/engine.js'
 import {readFileSync} from 'node:fs'
 import * as Q from './game/quirks.js'
+import {digest,references,released,versioned} from './release.mjs'
 const {enter,depart,commit,reveal,resolve,returnHome,fresh,legal,act,study,copy,footprint}=E
 function play(g,k,...list){
  const h=g.team[k]
@@ -1372,4 +1373,42 @@ test('Unbroken guards the first round only, and only the unhurt',()=>{
  assert.equal(Q.sum(h,'guard',1,false,false),2)
  assert.equal(Q.sum(h,'guard',2,false,false),0)
  assert.equal(Q.sum(h,'guard',1,false,true),0)
+})
+test('Each discipline earns a gift from its own work',()=>{
+ const g=fresh();depart(g);enter(g,'drill');reveal(g)
+ const [s,p,f,d]=g.team,foe=g.enemies[0]
+ Object.assign(foe,{hp:99,max:99,p:44})
+ Object.assign(s,{p:43});Object.assign(p,{p:22});Object.assign(f,{p:45});Object.assign(d,{p:62,hp:d.max})
+ E.act(g,0,'Sightline',[45])
+ assert.equal(s.tally.drawn,1,'the foe on the line')
+ p.hp=10;d.p=32;E.act(g,3,'Suture',[22])
+ assert.equal(d.tally.mended,p.hp-10)
+ d.hp=5;E.act(g,3,'Suture',[32])
+ assert.equal(d.tally.mended,p.hp-10,'healing yourself is not tending')
+ const gift=(k,n)=>Q.earned({tally:{...Q.blank(),trips:1,[k]:n}})
+ assert.deepEqual([gift('drawn',24),gift('shielded',4),gift('answered',4),gift('mended',20)],[['Marginalian'],['Late-waking'],['Quick-footed'],['Lamp-tending']])
+})
+test('A Vow and a Riposte are credited to the scholar who made them',()=>{
+ const g=fresh();depart(g);enter(g,'lift');reveal(g)
+ const porter=g.enemies.find(e=>e.name==='Porter')
+ g.enemies=[porter];porter.hp=porter.max=99;g.old=null
+ const mark=E.intent(g,porter).target,t=g.team.find(h=>h.id===mark)
+ if(t.k===1)return assert.fail('the Porter should not open on the Penitent')
+ t.vow=true;g.team[1].riposte=true;resolve(g)
+ assert.equal(g.team[1].tally.shielded,1)
+ assert.equal(g.team[1].tally.answered,1)
+ assert.equal(t.tally.shielded,0)
+})
+test('A record begun before a counter existed counts from nothing',()=>{
+ const g=fresh();g.roster[0].tally={trips:2,rooms:6}
+ depart(g)
+ assert.equal(g.team[0].tally.drawn,0);assert.equal(g.team[0].tally.rooms,6)
+ returnHome(g)
+ assert.equal(g.roster[0].tally.trips,3);assert.equal(g.roster[0].tally.mended,0)
+})
+test('Changed scripts and styles carry a new version',()=>{
+ const refs=references(),{version,digest:known}=released()
+ assert.deepEqual([...new Set(refs.map(r=>r.version))],[version],'every reference is on one version')
+ for(const name of versioned())assert(refs.some(r=>r.name===name),name+' is loaded without a version')
+ assert.equal(digest(),known,'game/ changed since v='+version+'. Run: node release.mjs')
 })

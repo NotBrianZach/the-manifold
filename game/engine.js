@@ -57,7 +57,7 @@ export function depart(g){
  // Here rather than in recruit alone, so a campaign saved before quirks existed
  // starts keeping a record on its next descent instead of never. The combat
  // seams all guard on `h.tally` being present for the same reason.
- for(let h of g.team)h.tally??=Q.blank()
+ for(let h of g.team)h.tally=Q.tally(h)
  for(let h of g.team)if(h.friend!=null&&g.team.some(t=>t.id===h.friend))g.bonds.push([h.id,h.friend])
  log(g,'Week '+g.week+' · The descent begins.')
 }
@@ -212,7 +212,7 @@ function hit(g,t,n,src,kind='direct',bite=false){
  const enemy=t.k==null
  if(!enemy&&kind==='direct'&&t.vow){
   let v=living(g).find(h=>h.k===1);t.vow=false
-  if(v){log(g,v.name+' shields '+t.name+'.');t=v;n=Math.max(0,n-(v.path==='Martyr'?6:4))}
+  if(v){log(g,v.name+' shields '+t.name+'.');if(v!==t&&v.tally)v.tally.shielded++;t=v;n=Math.max(0,n-(v.path==='Martyr'?6:4))}
  }
  if(bite){t.b=Math.min(8,t.b+2);t.g=Math.min(2,t.g+1);log(g,t.name+' bitten · bleed '+t.b+', growth '+t.g+'.')}
  if(kind==='echo'&&t.seals)t.seals--
@@ -230,7 +230,7 @@ function hit(g,t,n,src,kind='direct',bite=false){
  if(enemy){
   // Credited on the killing blow only, and only to a scholar. `src` is an enemy
   // for enemy-on-enemy echoes, and those have no tally to write to.
-  if(!t.hp&&src?.tally)src.tally.slain++
+  if(!t.hp&&src?.tally){src.tally.slain++;if(t.name==='Rector')src.tally.bosses++}
   return
  }
  g.stats.loss[src.name]=(g.stats.loss[src.name]||0)+n
@@ -241,7 +241,7 @@ function hit(g,t,n,src,kind='direct',bite=false){
  if(!t.hp){
   g.stats.falls++;t.cause=src.name;t.until=g.round+1;t.b=t.g=0
   living(g).forEach(h=>stricken(g,h,1))
- }else if(kind==='direct'&&t.riposte){t.riposte=false;hit(g,src,4,t)}
+ }else if(kind==='direct'&&t.riposte){t.riposte=false;if(t.tally)t.tally.answered++;hit(g,src,4,t)}
  return t
 }
 // Coordinates are encoded as 10*y + x. Check both axes before encoding
@@ -384,7 +384,7 @@ export function act(g,k,s,targets){
   let gains=diffusion(g,p)
   for(let u of living(g)){
    let n=mend(u,gains[u.id]||0,h)
-   u.hp+=n
+   u.hp+=n;if(u!==h&&h.tally)h.tally.mended+=n
    if(n)log(g,u.name+' recovered '+n+' HP.')
   }break}
 
@@ -394,6 +394,7 @@ export function act(g,k,s,targets){
   g.fresh=region(g,h,s,targets)
   const {cells,v}=g.fresh,group=foes(g).filter(e=>cells.includes(e.p))
   const n={Sightline:6,Triangulate:h.alt?7:5,Compass:4,Bisector:5,Voronoi:4}[s]+(h.path==='Architect'&&group.length>=2?1:0)
+  if(h.tally)h.tally.drawn+=group.length
   for(let e of group){
    hit(g,e,n,h)
    if(v.length===3&&(!g.journal.edge||signs(v,e.p).includes(0)))g.journal.edge={v,p:e.p,week:g.week,name:e.name}
@@ -407,7 +408,10 @@ export function act(g,k,s,targets){
  case 'Riposte':guard(h,4);h.riposte=true;break
  case 'Brace':guard(h,brace(h,3));break
  case 'Clamp':if(!h.alt)t.b=0;t.g=0;break
- case 'Suture':t.hp=Math.min(t.max,t.hp+mend(t,h.path==='Surgeon'?7:5,h));g.sutures--;break
+ case 'Suture':{
+  const was=t.hp
+  t.hp=Math.min(t.max,t.hp+mend(t,h.path==='Surgeon'?7:5,h));if(t!==h&&h.tally)h.tally.mended+=t.hp-was
+  g.sutures--;break}
  // Both halves of a rescue are remembered: the margin of the one who knelt and
  // the margin of the one who was lifted read very differently. The tally is
  // counted beside it because quirks are earned from the tally alone.
@@ -537,10 +541,9 @@ export function returnHome(g){
   // Field study is excluded wholesale — a lesson is not an expedition, and a
   // scholar should not come back from the practice yard with a record.
   if(!g.study){
-   h.tally??=Q.blank()
+   h.tally=Q.tally(h)
    h.tally.trips++
    h.tally.rooms+=g.wins
-   if(g.plate)h.tally.bosses++
    if(g.withdrew)h.tally.retreats++
    if(t.out||t.dead)h.tally.fell++
    if(t.rescued)h.tally.carried++
